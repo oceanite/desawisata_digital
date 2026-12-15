@@ -11,7 +11,8 @@ konflik). `docs/rancangan-sistem.md` tidak ada.
 - Laporan tahap: apa yang dibangun, apa yang terbukti oleh tes, apa yang
   BELUM diverifikasi, keputusan desain/catatan.
 - Jangan commit kecuali diminta; tanpa baris Co-Authored-By / "Generated with
-  Claude Code". Repo git sendiri di folder ini (branch `main`, belum ada remote).
+  Claude Code". Repo git sendiri di folder ini (branch `main`), remote `origin` =
+  github.com/oceanite/desawisata_digital (privat).
 
 ## Progres (per 15 Des 2026)
 | Tahap | Isi | Status |
