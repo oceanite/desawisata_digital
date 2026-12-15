@@ -38,9 +38,9 @@ Reservasi rsv(String id, String agen, String status, DateTime ci, double total) 
 Future<void> _isiData(AppDatabase db) async {
   await db.batch((b) {
     b.insertAll(db.profilesTbl, const [
-      Profil(id: admin, nama: 'Admin Koperasi', peran: 'admin', aktif: true),
-      Profil(id: agen1, nama: 'Agen Nusantara Trip', peran: 'agen', aktif: true),
-      Profil(id: agen2, nama: 'Agen Dua', peran: 'agen', aktif: true),
+      Profil(id: admin, nama: 'Admin Koperasi', peran: 'admin', aktif: true, tampilDirektori: false),
+      Profil(id: agen1, nama: 'Agen Nusantara Trip', peran: 'agen', aktif: true, tampilDirektori: false),
+      Profil(id: agen2, nama: 'Agen Dua', peran: 'agen', aktif: true, tampilDirektori: false),
     ]);
     b.insert(db.homestaysTbl, const Homestay(
         id: hsUbud, kode: 'HS-BLI-0001', nama: 'Pondok Sawah Ubud', pengelolaId: 'p1',

@@ -12,6 +12,10 @@ class Peran {
   static const petugasMutu = 'petugas_mutu';
   static const admin = 'admin';
 
+  /// CR-01 | WBS 3.3.9 — wisatawan hanya memakai portal web, tidak bisa
+  /// masuk ke aplikasi staf ini.
+  static const wisatawan = 'wisatawan';
+
   static const label = {
     pengelola: 'Pengelola Homestay',
     pendamping: 'Pendamping',
@@ -19,6 +23,7 @@ class Peran {
     keuangan: 'Keuangan',
     petugasMutu: 'Petugas Mutu',
     admin: 'Admin Koperasi',
+    wisatawan: 'Wisatawan',
   };
 }
 

@@ -33,10 +33,14 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'desawisata'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, dari, ke) async {
+          // v2 (CR-01): persetujuan agen tampil di direktori wisatawan
+          if (dari < 2) await m.addColumn(profilesTbl, profilesTbl.tampilDirektori);
+        },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = OFF');
         },

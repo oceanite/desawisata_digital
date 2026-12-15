@@ -31,7 +31,7 @@ const hsId = '00000000-0000-0000-0000-00000000b001';
 const pengaturanId = '00000000-0000-0000-0000-00000000d001';
 const musimLama = '00000000-0000-0000-0000-00000000e003';
 
-Profil profil(String peran) => Profil(id: admin, nama: peran, peran: peran, aktif: true);
+Profil profil(String peran) => Profil(id: admin, nama: peran, peran: peran, aktif: true, tampilDirektori: false);
 DateTime t(String s) => DateTime.parse(s);
 
 void main() {

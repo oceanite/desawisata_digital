@@ -359,17 +359,17 @@ select pg_temp.harus_ditolak('J5 anon tidak bisa memanggil dashboard_mov',
   $q$select * from dashboard_mov()$q$);
 
 -- =====================================================================
--- K. Akun nonaktif / pendaftar mandiri tidak melihat apa pun
+-- K. Pendaftar mandiri = wisatawan (CR-01); tidak melihat data operasional
 -- =====================================================================
 reset role;
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
 values ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000ff999',
         'authenticated', 'authenticated', 'daftar.sendiri@x.id',
         '{"provider":"email"}', '{"nama":"Pendaftar","peran":"admin"}');
-select pg_temp.cek('K1 pendaftar mandiri (meski meminta peran admin di metadata) → pengelola nonaktif',
-  (select peran = 'pengelola' and not aktif from profiles where id = '00000000-0000-0000-0000-0000000ff999'));
+select pg_temp.cek('K1 pendaftar mandiri (meski meminta peran admin di metadata) → wisatawan, bukan admin',
+  (select peran = 'wisatawan' from profiles where id = '00000000-0000-0000-0000-0000000ff999'));
 select pg_temp.sebagai('00000000-0000-0000-0000-0000000ff999');
-select pg_temp.cek('K2 akun nonaktif tidak melihat homestay/reservasi',
+select pg_temp.cek('K2 wisatawan tidak melihat homestay/reservasi lewat tabel',
   pg_temp.hitung('select 1 from homestays') = 0 and pg_temp.hitung('select 1 from reservasi') = 0);
 
 -- =====================================================================
@@ -458,6 +458,131 @@ select pg_temp.cek('M6 agen aktif = 1 agen / total agen aktif (agen reservasi ba
    from m_uji));
 select pg_temp.cek('M7 rentang tanggal: bulan di luar p_dari..p_sampai tidak ikut',
   not exists (select 1 from dashboard_mov('2030-04-01', '2030-04-30') where kecamatan = 'Kec Uji'));
+
+-- =====================================================================
+-- N. CR-01 Portal wisatawan (UC-17..UC-20 | WBS 3.3.9)
+--    ff999 = pendaftar mandiri (wisatawan baru), a101..a104 = wisatawan seed
+-- =====================================================================
+select pg_temp.sebagai('00000000-0000-0000-0000-0000000ff999');
+select pg_temp.cek('N1 wisatawan: 0 baris di semua tabel operasional, profil hanya miliknya',
+  pg_temp.hitung('select 1 from musim') = 0 and pg_temp.hitung('select 1 from pengaturan') = 0
+  and pg_temp.hitung('select 1 from pembayaran') = 0 and pg_temp.hitung('select 1 from inspeksi') = 0
+  and pg_temp.hitung('select 1 from audit_log') = 0 and pg_temp.hitung('select 1 from ulasan') = 0
+  and pg_temp.hitung('select 1 from klaim_reservasi') = 0 and pg_temp.hitung('select 1 from pendamping_assignment') = 0
+  and pg_temp.hitung('select 1 from profiles') = 1);
+select pg_temp.cek('N2 wisatawan: okupansi() kosong (data kapasitas hanya untuk staf)',
+  pg_temp.hitung('select 1 from okupansi()') = 0);
+select pg_temp.harus_ditolak('N3 wisatawan tidak bisa memanggil hitung_tarif (mengungkap % komisi)',
+  $q$select * from hitung_tarif('00000000-0000-0000-0000-00000000b001', current_date + 1, current_date + 3, true)$q$);
+select pg_temp.harus_ditolak('N4 wisatawan tidak bisa membuat reservasi langsung',
+  $q$insert into reservasi (homestay_id, tgl_checkin, tgl_checkout, jumlah_tamu_dipesan, nama_pemesan, status)
+     values ('00000000-0000-0000-0000-00000000b002', current_date + 30, current_date + 31, 1, 'x', 'dipesan')$q$);
+update profiles set peran = 'admin', aktif = true where id = '00000000-0000-0000-0000-0000000ff999';
+select pg_temp.cek('N5 wisatawan tidak bisa menaikkan perannya sendiri',
+  (select peran = 'wisatawan' from profiles where id = '00000000-0000-0000-0000-0000000ff999'));
+
+-- klaim & baca dipisah: fungsi STABLE memakai snapshot awal pernyataan
+create temp table n6_klaim as select klaim_reservasi('seed-qr-00000000000000000000013') as id;
+select pg_temp.cek('N6 klaim lewat QR berhasil → muncul di reservasi_saya',
+  (select id = '00000000-0000-0000-0000-0000000f0013' from n6_klaim)
+  and (select count(*) = 1 and bool_and(nama_homestay = 'Rinjani View Sembalun' and status = 'dipesan')
+       from reservasi_saya()));
+select pg_temp.cek('N7 klaim ulang oleh pemilik yang sama tidak error (idempoten)',
+  klaim_reservasi('seed-qr-00000000000000000000013') = '00000000-0000-0000-0000-0000000f0013');
+select pg_temp.cek('N8 reservasi_saya tidak punya kolom nama/HP pemesan, komisi, tamu datang',
+  (select not (proargnames && array['nama_pemesan','hp_pemesan','komisi','jumlah_tamu_datang','bagian_pengelola','agen_id'])
+   from pg_proc where proname = 'reservasi_saya'));
+select pg_temp.harus_ditolak('N9 klaim token tidak dikenal ditolak',
+  $q$select klaim_reservasi('token-palsu-0000000000000000000')$q$);
+select pg_temp.harus_ditolak('N10 klaim reservasi yang dibatalkan ditolak',
+  $q$select klaim_reservasi('seed-qr-00000000000000000000012')$q$);
+select pg_temp.harus_ditolak('N11 ulasan sebelum check-out ditolak',
+  $q$select kirim_ulasan('00000000-0000-0000-0000-0000000f0013', 5, 4)$q$);
+select pg_temp.harus_ditolak('N12 kartu kenangan sebelum check-out ditolak',
+  $q$select * from kartu_kenangan('00000000-0000-0000-0000-0000000f0013')$q$);
+
+select pg_temp.sebagai('00000000-0000-0000-0000-00000000a101');   -- wisatawan1
+select pg_temp.harus_ditolak('N13 QR yang sudah diklaim akun lain ditolak',
+  $q$select klaim_reservasi('seed-qr-00000000000000000000013')$q$);
+select pg_temp.harus_ditolak('N14 tidak bisa mengulas reservasi milik wisatawan lain',
+  $q$select kirim_ulasan('00000000-0000-0000-0000-0000000f0003', 1, 1, 'jahil')$q$);
+select pg_temp.harus_ditolak('N15 rating di luar 1..5 ditolak',
+  $q$select kirim_ulasan('00000000-0000-0000-0000-0000000f0007', 6, 4)$q$);
+select pg_temp.harus_ditolak('N16 jumlah rombongan 0 ditolak',
+  $q$select kirim_ulasan('00000000-0000-0000-0000-0000000f0007', 5, 0)$q$);
+select kirim_ulasan('00000000-0000-0000-0000-0000000f0007', 5, 4, 'Pemandangan Rinjani luar biasa');
+select kirim_ulasan('00000000-0000-0000-0000-0000000f0007', 4, 4, '  Diubah  ');
+select pg_temp.cek('N17 kirim ulasan lalu ubah → tetap 1 ulasan dengan nilai terbaru',
+  (select count(*) = 1 and bool_and(rating = 4 and komentar = 'Diubah' and jumlah_rombongan = 4)
+   from reservasi_saya() where reservasi_id = '00000000-0000-0000-0000-0000000f0007'));
+select pg_temp.cek('N18 kartu kenangan: 3 malam, total resmi, urutan tamu desa valid',
+  (select jumlah_malam = 3 and total > 0
+          and tamu_ke between 1 and tamu_desa_tahun_ini and rating = 4 and nama_wisatawan = 'Maria Ulfa'
+   from kartu_kenangan('00000000-0000-0000-0000-0000000f0007')));
+select pg_temp.harus_ditolak('N19 kartu kenangan reservasi orang lain ditolak',
+  $q$select * from kartu_kenangan('00000000-0000-0000-0000-0000000f0003')$q$);
+select pg_temp.sebagai('00000000-0000-0000-0000-00000000a103');   -- wisatawan3, check-out 72 hari lalu
+select pg_temp.harus_ditolak('N20 ulasan lewat 30 hari setelah check-out ditolak',
+  $q$select kirim_ulasan('00000000-0000-0000-0000-0000000f0001', 1, 4)$q$);
+
+-- UC-18 direktori agen
+select pg_temp.sebagai('00000000-0000-0000-0000-00000000a101');
+select pg_temp.cek('N21 direktori Sembalun: agen2 (profil) + agen1 (pernah pesan di Sembalun), dengan no HP',
+  (select array_agg(nama order by nama) = array['Agen Lombok Explore', 'Agen Nusantara Trip']
+          and bool_and(no_hp is not null) from direktori_agen('Sembalun')));
+select pg_temp.cek('N22 direktori Pakem: hanya agen yang melayani Pakem (agen2)',
+  (select array_agg(nama) = array['Agen Lombok Explore'] from direktori_agen('Pakem')));
+reset role;
+update profiles set tampil_direktori = false where id = '00000000-0000-0000-0000-00000000a004';
+select pg_temp.sebagai('00000000-0000-0000-0000-00000000a101');
+select pg_temp.cek('N23 agen yang tidak setuju (tampil_direktori=false) tidak tampil',
+  not exists (select 1 from direktori_agen('Sembalun') where nama = 'Agen Nusantara Trip'));
+select pg_temp.sebagai(null);
+select pg_temp.harus_ditolak('N24 anon tidak bisa melihat direktori agen (no HP)',
+  $q$select * from direktori_agen('Ubud')$q$);
+select pg_temp.harus_ditolak('N25 anon tidak bisa klaim reservasi',
+  $q$select klaim_reservasi('seed-qr-00000000000000000000013')$q$);
+
+-- publik (anon): kecamatan, rating homestay, ulasan tersamar
+select pg_temp.cek('N26 anon: daftar kecamatan memuat Ubud, Pakem, Sembalun (2 homestay masing-masing)',
+  (select count(*) = 3 and bool_and(jumlah_homestay = 2) from daftar_kecamatan()
+   where kecamatan in ('Ubud', 'Pakem', 'Sembalun')));
+select pg_temp.cek('N27 anon: rating Rinjani View = rata-rata ulasan (4 dan 4) = 4.0',
+  (select rata_rating = 4.0 and jumlah_ulasan = 2 from homestay_publik('Sembalun')
+   where homestay_id = '00000000-0000-0000-0000-00000000b005'));
+select pg_temp.cek('N28 anon: nama pengulas disamarkan ("John M."), tanpa nama/HP pemesan',
+  exists (select 1 from ulasan_publik('00000000-0000-0000-0000-00000000b005') where nama_samaran = 'John M.')
+  and not exists (select 1 from ulasan_publik('00000000-0000-0000-0000-00000000b005') u
+                  where u::text ilike '%0812%' or u::text ilike '%Maria Ulfa%'));
+
+-- staf: ulasan per homestay sesuai RLS, data rombongan untuk petugas mutu
+select pg_temp.sebagai('00000000-0000-0000-0000-00000000a013');   -- pengelola3 (Sembalun)
+select pg_temp.cek('N29 pengelola3 melihat 2 ulasan homestay-nya saja',
+  pg_temp.hitung('select 1 from ulasan') = 2
+  and pg_temp.hitung($q$select 1 from ulasan where homestay_id <> '00000000-0000-0000-0000-00000000b005'$q$) = 0);
+select pg_temp.sebagai('00000000-0000-0000-0000-00000000a004');   -- agen1
+select pg_temp.cek('N30 agen tidak melihat tabel ulasan', pg_temp.hitung('select 1 from ulasan') = 0);
+select pg_temp.harus_ditolak('N31 staf (agen) tidak bisa klaim reservasi wisatawan',
+  $q$select klaim_reservasi('seed-qr-00000000000000000000011')$q$);
+select pg_temp.cek('N32 agen tetap mendapat okupansi (regresi BR-01)',
+  pg_temp.hitung('select 1 from okupansi()') > 0);
+select pg_temp.sebagai('00000000-0000-0000-0000-00000000a003');   -- petugas mutu
+select pg_temp.cek('N33 petugas mutu melihat selisih rombongan vs tamu datang (John Miller: 5 vs 3)',
+  exists (select 1 from ulasan u join reservasi r on r.id = u.reservasi_id
+          where u.jumlah_rombongan <> r.jumlah_tamu_datang and r.id = '00000000-0000-0000-0000-0000000f0003'));
+select pg_temp.sebagai('00000000-0000-0000-0000-00000000a002');   -- keuangan
+select pg_temp.cek('N34 keuangan tidak melihat profil wisatawan',
+  pg_temp.hitung($q$select 1 from profiles where peran = 'wisatawan'$q$) = 0);
+select pg_temp.harus_ditolak('N35 ulasan tidak bisa ditulis langsung ke tabel (hanya lewat RPC)',
+  $q$insert into ulasan (reservasi_id, homestay_id, wisatawan_id, rating, jumlah_rombongan)
+     values ('00000000-0000-0000-0000-0000000f0004', '00000000-0000-0000-0000-00000000b002',
+             '00000000-0000-0000-0000-00000000a002', 1, 1)$q$);
+reset role;
+select pg_temp.cek('N36 klaim & ulasan tercatat di audit_log',
+  exists (select 1 from audit_log where tabel = 'klaim_reservasi' and record_id is not null
+          and oleh = '00000000-0000-0000-0000-0000000ff999')
+  and exists (select 1 from audit_log where tabel = 'ulasan' and aksi = 'UPDATE'
+              and oleh = '00000000-0000-0000-0000-00000000a101'));
 
 -- =====================================================================
 -- RINGKASAN

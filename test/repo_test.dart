@@ -34,7 +34,7 @@ const hsPakem = Homestay(
   pengelolaId: pengelola2, desa: 'Hargobinangun', kecamatan: 'Pakem', provinsi: 'DI Yogyakarta',
   jumlahKamar: 4, kapasitasMaks: 8, tarifDasar: 350000);
 
-Profil profil(String id, String peran) => Profil(id: id, nama: peran, peran: peran, aktif: true);
+Profil profil(String id, String peran) => Profil(id: id, nama: peran, peran: peran, aktif: true, tampilDirektori: false);
 
 void main() {
   late AppDatabase db;
@@ -154,5 +154,22 @@ void main() {
     expect(ob.single.operasi, 'delete'); // insert yang belum terkirim ikut dibuang
     await mesin().jalankan();
     expect(server.t('pendamping_assignment'), isEmpty);
+  });
+
+  test('CR-01 UC-18: persetujuan direktori agen tersimpan offline & ikut terkirim; non-agen selalu false', () async {
+    final repo = c.read(penggunaRepoProvider);
+    final agen = profil(agen1, 'agen');
+    final mutu = profil('00000000-0000-0000-0000-00000000a003', 'petugas_mutu');
+    await db.into(db.profilesTbl).insert(agen);
+    await db.into(db.profilesTbl).insert(mutu);
+
+    await repo.ubahProfil(agen, nama: agen.nama, peran: 'agen', aktif: true, tampilDirektori: true);
+    await repo.ubahProfil(mutu, nama: mutu.nama, peran: 'petugas_mutu', aktif: true, tampilDirektori: true);
+
+    final lokal = {for (final p in await db.select(db.profilesTbl).get()) p.id: p.tampilDirektori};
+    expect(lokal[agen1], isTrue);
+    expect(lokal[mutu.id], isFalse);
+    final ob = await db.select(db.outboxTbl).get();
+    expect(jsonDecode(ob.first.payload), containsPair('tampil_direktori', true));
   });
 }

@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<!--
+  DesaWisata Digital — Portal Wisatawan (Change Request 01)
+  UC-17 Akun wisatawan & klaim reservasi lewat QR   | WBS 3.3.9
+  UC-18 Direktori agen per kecamatan                | WBS 3.3.9
+  UC-19 Ulasan terverifikasi + konfirmasi rombongan | WBS 3.3.9
+  UC-20 Kartu kenangan                              | WBS 3.3.9
+
+  HTML+JS tanpa framework. Login lewat REST Supabase Auth (GoTrue), data
+  hanya lewat RPC SECURITY DEFINER (lihat migrasi 20261216000002) — akun
+  wisatawan tidak punya akses tabel operasional. Teks dari pengguna lain
+  (ulasan, nama agen) selalu ditampilkan lewat textContent (anti-XSS).
+  KONFIGURASI harus sama dengan index.html.
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://*.supabase.co; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Portal Wisatawan · DesaWisata Digital</title>
+<style>
+  :root {
+    --primary: #1D546C; --secondary: #1A3D64; --gelap: #0C2B4E; --latar: #F4F4F4;
+    --hijau: #2E7D32; --merah: #C62828; --kuning: #F9A825; --abu: #5f6b73; --garis: #d9dee1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--latar); color: #1b1b1b;
+         font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--gelap); color: #fff; padding: 14px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 2px 0 0; opacity: .8; font-size: 14px; }
+  nav { display: flex; gap: 4px; background: var(--secondary); padding: 0 8px; overflow-x: auto; }
+  nav a { color: #fff; text-decoration: none; padding: 12px 14px; font-weight: 600; white-space: nowrap;
+          border-bottom: 3px solid transparent; }
+  nav a[aria-current="page"] { border-bottom-color: #8fd0e8; }
+  nav .kanan { margin-left: auto; }
+  main { max-width: 560px; margin: 0 auto; padding: 18px 16px 48px; }
+  h2 { font-size: 22px; margin: 6px 0 14px; }
+  h3 { font-size: 18px; margin: 0 0 6px; }
+  .kartu { background: #fff; border-radius: 16px; padding: 18px; margin-bottom: 14px;
+           box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  label { display: block; font-weight: 600; margin: 12px 0 6px; }
+  input, textarea { width: 100%; font: inherit; padding: 13px; border: 1px solid #c4c9cc; border-radius: 12px; background: #fff; }
+  textarea { min-height: 96px; resize: vertical; }
+  button, .tombol {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; margin-top: 14px; font: inherit; font-weight: 700; color: #fff; background: var(--primary);
+    border: 0; border-radius: 14px; padding: 15px; cursor: pointer; text-decoration: none; min-height: 52px;
+  }
+  button.kedua, .tombol.kedua { background: #fff; color: var(--primary); border: 2px solid var(--primary); }
+  button.wa, .tombol.wa { background: #1f8f4e; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .baris-tombol { display: flex; gap: 10px; }
+  .baris-tombol > * { flex: 1; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: 3px solid #8fb9cc; outline-offset: 2px; }
+  .pesan { border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-weight: 600; }
+  .pesan.ok { background: #e6f4ea; color: #1e5e2a; }
+  .pesan.galat { background: #fdecea; color: #8e1c1c; }
+  .pesan.info { background: #e8f1f5; color: var(--secondary); }
+  .catatan { color: var(--abu); font-size: 14px; }
+  .chip { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; color: #fff; }
+  .meta { color: var(--abu); font-size: 15px; margin: 2px 0; }
+  .bintang { color: #e0a800; letter-spacing: 1px; }
+  .daftar-kec a { display: flex; justify-content: space-between; align-items: center; text-decoration: none; color: inherit; }
+  .daftar-kec a::after { content: "›"; font-size: 28px; color: var(--abu); }
+  .ulasan { border-top: 1px solid var(--garis); padding-top: 10px; margin-top: 10px; }
+  .ulasan p { margin: 4px 0 0; }
+  .pilih-bintang { display: flex; gap: 6px; }
+  .pilih-bintang label { margin: 0; flex: 1; }
+  .pilih-bintang input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .pilih-bintang span { display: block; text-align: center; font-size: 34px; padding: 6px 0; border-radius: 12px;
+                        border: 2px solid var(--garis); color: #c9c9c9; cursor: pointer; }
+  .pilih-bintang input:checked + span, .pilih-bintang input:focus-visible + span { border-color: #e0a800; color: #e0a800; }
+  .pilih-bintang label.nyala span { color: #e0a800; }
+  .penghitung { display: flex; align-items: center; gap: 12px; }
+  .penghitung button { width: 56px; margin: 0; font-size: 26px; }
+  .penghitung output { font-size: 26px; font-weight: 700; min-width: 48px; text-align: center; }
+  canvas { width: 100%; height: auto; border-radius: 16px; display: block; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+  .memuat { text-align: center; color: var(--abu); padding: 32px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DesaWisata Digital</h1>
+  <p>Portal wisatawan · homestay koperasi desa wisata</p>
+</header>
+<nav id="nav" aria-label="Menu">
+  <a href="#saya" data-rute="saya">Reservasi Saya</a>
+  <a href="#jelajah" data-rute="jelajah">Jelajah Desa</a>
+  <a href="index.html">Cek QR</a>
+  <a href="#keluar" id="nav-keluar" class="kanan" hidden>Keluar</a>
+  <a href="#masuk" id="nav-masuk" class="kanan" data-rute="masuk">Masuk</a>
+</nav>
+<main>
+  <div id="pesan" role="status" aria-live="polite"></div>
+  <div id="isi"></div>
+</main>
+
+<script>
+"use strict";
+// ======================= KONFIGURASI (sama dengan index.html) =======================
+const KONFIGURASI = {
+  SUPABASE_URL: "https://ucrjyhzjblpcnllulawt.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_XQ6feAeMKFmgAWkYhlbvLg_aaVjm3aN",
+};
+// ===================================================================================
+
+const BASIS = KONFIGURASI.SUPABASE_URL.replace(/\/+$/, "");
+const KUNCI_SESI = "dw_sesi_wisatawan";
+const KUNCI_KLAIM = "dw_klaim_tertunda";
+const POLA_TOKEN = /^[0-9A-Za-z_-]{16,128}$/;
+const STATUS = {
+  dipesan: ["Dipesan", "#1D546C"], check_in: ["Sedang menginap", "#2E7D32"],
+  check_out: ["Selesai", "#5f6b73"], dibatalkan: ["Dibatalkan", "#C62828"],
+  perlu_tinjau: ["Ditinjau koperasi", "#B26A00"],
+};
+
+// ---------- utilitas DOM (selalu textContent, tidak pernah innerHTML untuk data) ----------
+const $ = (id) => document.getElementById(id);
+function el(tag, atribut = {}, ...anak) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(atribut)) {
+    if (v == null || v === false) continue;
+    if (k === "teks") e.textContent = v;
+    else if (k === "kelas") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const a of anak.flat()) if (a != null && a !== false) e.append(a instanceof Node ? a : String(a));
+  return e;
+}
+function isi(...anak) { const m = $("isi"); m.replaceChildren(...anak.flat().filter(Boolean)); window.scrollTo(0, 0); }
+// pesan bertahan melewati perpindahan halaman yang LANGSUNG menyusul
+// (mis. "tersimpan" lalu redirect); navigasi berikutnya oleh pengguna menghapusnya
+let pesanSejak = 0;
+function pesan(teks, jenis = "info") {
+  pesanSejak = teks ? Date.now() : 0;
+  $("pesan").replaceChildren(teks ? el("div", { kelas: "pesan " + jenis, teks }) : "");
+}
+function memuat(teks = "Memuat…") { isi(el("div", { kelas: "memuat", teks })); }
+
+const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+const fmtTgl = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" });
+const fmtBulan = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" });
+function tanggal(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function rentang(ci, co) {
+  const a = tanggal(ci), b = tanggal(co);
+  return a && b ? fmtTgl.format(a) + " – " + fmtTgl.format(b) : "-";
+}
+// bintang penuh = dibulatkan ke bawah (4,5 → ★★★★☆; angka pasti ditampilkan di sebelahnya)
+const bintang = (n) => { const k = Math.min(5, Math.max(0, Math.floor(Number(n)))); return "★".repeat(k) + "☆".repeat(5 - k); };
+
+// ---------- sesi & Supabase Auth (GoTrue REST) ----------
+function sesi() {
+  try { return JSON.parse(localStorage.getItem(KUNCI_SESI)); } catch (_) { return null; }
+}
+function simpanSesi(s) {
+  if (!s || !s.access_token) { localStorage.removeItem(KUNCI_SESI); return; }
+  localStorage.setItem(KUNCI_SESI, JSON.stringify({
+    access_token: s.access_token, refresh_token: s.refresh_token,
+    expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600),
+  }));
+}
+function idSaya() {
+  const s = sesi();
+  if (!s) return null;
+  try {
+    const b = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(b)).sub || null;
+  } catch (_) { return null; }
+}
+
+class GalatApi extends Error {
+  constructor(pesan, status) { super(pesan); this.status = status; }
+}
+
+async function panggil(jalur, { metode = "POST", isi: badan, token, kueri = "" } = {}) {
+  const batas = new AbortController();
+  const waktu = setTimeout(() => batas.abort(), 15000);
+  try {
+    const res = await fetch(BASIS + jalur + kueri, {
+      method: metode,
+      headers: {
+        apikey: KONFIGURASI.SUPABASE_ANON_KEY,
+        Authorization: "Bearer " + (token || KONFIGURASI.SUPABASE_ANON_KEY),
+        "Content-Type": "application/json", Accept: "application/json",
+      },
+      body: badan === undefined ? undefined : JSON.stringify(badan),
+      signal: batas.signal, referrerPolicy: "no-referrer",
+    });
+    const teks = await res.text();
+    const data = teks ? JSON.parse(teks) : null;
+    if (!res.ok) {
+      const p = (data && (data.message || data.error_description || data.msg || data.error)) || ("HTTP " + res.status);
+      throw new GalatApi(p, res.status);
+    }
+    return data;
+  } catch (e) {
+    if (e instanceof GalatApi) throw e;
+    throw new GalatApi(e.name === "AbortError"
+      ? "Koneksi terlalu lambat. Coba lagi saat sinyal lebih baik."
+      : "Tidak dapat terhubung. Periksa koneksi internet Anda.", 0);
+  } finally {
+    clearTimeout(waktu);
+  }
+}
+
+async function tokenAktif() {
+  const s = sesi();
+  if (!s) return null;
+  if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
+  try {
+    const baru = await panggil("/auth/v1/token", { kueri: "?grant_type=refresh_token", isi: { refresh_token: s.refresh_token } });
+    simpanSesi(baru);
+    return baru.access_token;
+  } catch (e) {
+    if (e.status) simpanSesi(null);   // refresh ditolak → keluar; galat jaringan → biarkan
+    return null;
+  }
+}
+
+// RPC; perlu_login=true → wajib sesi
+async function rpc(nama, args = {}, perluLogin = true) {
+  const token = await tokenAktif();
+  if (perluLogin && !token) { pergi("masuk"); throw new GalatApi("Silakan masuk dulu.", 401); }
+  return panggil("/rest/v1/rpc/" + nama, { isi: args, token });
+}
+
+const TERJEMAH = {
+  "Invalid login credentials": "Email atau kata sandi salah.",
+  "Email not confirmed": "Email belum dikonfirmasi. Buka tautan konfirmasi di email Anda.",
+  "User already registered": "Email ini sudah terdaftar. Silakan masuk.",
+};
+const terjemah = (m) => TERJEMAH[m] || m;
+
+// ---------- rute ----------
+function pergi(rute) { location.hash = "#" + rute; }
+function ruteSekarang() { return decodeURIComponent(location.hash.slice(1)) || ""; }
+
+async function render() {
+  const rute = ruteSekarang();
+  const [nama, param] = [rute.split("/")[0], rute.split("/").slice(1).join("/")];
+  const masuk = !!sesi();
+  $("nav-masuk").hidden = masuk;
+  $("nav-keluar").hidden = !masuk;
+  for (const a of document.querySelectorAll("nav a[data-rute]")) {
+    if (a.dataset.rute === nama) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  try {
+    switch (nama) {
+      case "masuk": return masuk ? pergi("saya") : halMasuk();
+      case "daftar": return masuk ? pergi("saya") : halDaftar();
+      case "keluar": return keluar();
+      case "klaim": return klaimDariTautan(param);
+      case "jelajah": return param ? halKecamatan(param) : halJelajah();
+      case "ulas": return halUlas(param);
+      case "kartu": return halKartu(param);
+      case "saya": return halSaya();
+      default: return pergi(masuk ? "saya" : "jelajah");
+    }
+  } catch (e) {
+    isi(el("div", { kelas: "pesan galat", teks: terjemah(e.message) }));
+  }
+}
+
+// ---------- UC-17 masuk / daftar / keluar ----------
+function formulir(judul, bidang, labelTombol, kirim, ...setelah) {
+  const tombol = el("button", { type: "submit", teks: labelTombol });
+  const f = el("form", { kelas: "kartu", novalidate: true }, el("h2", { teks: judul }), bidang, tombol, setelah);
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    tombol.disabled = true;
+    try { await kirim(new FormData(f)); }
+    catch (e) { pesan(terjemah(e.message), "galat"); }
+    finally { tombol.disabled = false; }
+  });
+  return f;
+}
+
+function halMasuk() {
+  const tertunda = sessionStorage.getItem(KUNCI_KLAIM);
+  isi(
+    tertunda && el("div", { kelas: "pesan info", teks: "Masuk atau daftar untuk menyimpan reservasi dari QR ke akun Anda." }),
+    formulir("Masuk", [
+      el("label", { for: "email", teks: "Email" }),
+      el("input", { id: "email", name: "email", type: "email", autocomplete: "email", required: true }),
+      el("label", { for: "sandi", teks: "Kata sandi" }),
+      el("input", { id: "sandi", name: "sandi", type: "password", autocomplete: "current-password", required: true }),
+    ], "Masuk", async (d) => {
+      const s = await panggil("/auth/v1/token", { kueri: "?grant_type=password",
+        isi: { email: String(d.get("email")).trim(), password: d.get("sandi") } });
+      simpanSesi(s);
+      pesan("");
+      await setelahMasuk();
+    }, el("p", { kelas: "catatan" }, "Belum punya akun? ", el("a", { href: "#daftar", teks: "Daftar gratis" }))),
+  );
+}
+
+function halDaftar() {
+  isi(formulir("Daftar akun wisatawan", [
+    el("p", { kelas: "catatan", teks: "Simpan reservasi Anda, beri ulasan setelah menginap, dan dapatkan kartu kenangan desa." }),
+    el("label", { for: "nama", teks: "Nama" }),
+    el("input", { id: "nama", name: "nama", autocomplete: "name", maxlength: 80, required: true }),
+    el("label", { for: "email", teks: "Email" }),
+    el("input", { id: "email", name: "email", type: "email", autocomplete: "email", required: true }),
+    el("label", { for: "sandi", teks: "Kata sandi (min. 8 karakter)" }),
+    el("input", { id: "sandi", name: "sandi", type: "password", autocomplete: "new-password", minlength: 8, required: true }),
+  ], "Daftar", async (d) => {
+    const nama = String(d.get("nama")).trim(), email = String(d.get("email")).trim(), sandi = String(d.get("sandi"));
+    if (!nama || !email) throw new Error("Nama dan email wajib diisi.");
+    if (sandi.length < 8) throw new Error("Kata sandi minimal 8 karakter.");
+    const kembali = location.origin + location.pathname;
+    const r = await panggil("/auth/v1/signup", { kueri: "?redirect_to=" + encodeURIComponent(kembali),
+      isi: { email, password: sandi, data: { nama } } });
+    if (r && r.access_token) {           // konfirmasi email dimatikan di proyek
+      simpanSesi(r);
+      pesan("Akun dibuat. Selamat datang, " + nama + "!", "ok");
+      await setelahMasuk();
+    } else {
+      isi(el("div", { kelas: "kartu" }, el("h2", { teks: "Cek email Anda" }),
+        el("p", { teks: "Kami mengirim tautan konfirmasi ke " + email + ". Buka tautan itu, lalu Anda akan otomatis masuk." })));
+    }
+  }, el("p", { kelas: "catatan" }, "Sudah punya akun? ", el("a", { href: "#masuk", teks: "Masuk" }))));
+}
+
+async function keluar() {
+  const s = sesi();
+  simpanSesi(null);
+  if (s) panggil("/auth/v1/logout", { token: s.access_token }).catch(() => {});
+  pesan("Anda sudah keluar.", "info");
+  pergi("jelajah");
+}
+
+async function setelahMasuk() {
+  const t = sessionStorage.getItem(KUNCI_KLAIM);
+  if (t) { sessionStorage.removeItem(KUNCI_KLAIM); return pergi("klaim/" + t); }
+  pergi("saya");
+}
+
+// ---------- UC-17 klaim reservasi lewat QR ----------
+function ambilToken(teks) {
+  let t = String(teks || "").trim();
+  try { const u = new URL(t); t = u.searchParams.get("t") || (u.hash.startsWith("#klaim/") ? u.hash.slice(7) : t); } catch (_) {}
+  return POLA_TOKEN.test(t) ? t : null;
+}
+
+async function klaim(token) {
+  await rpc("klaim_reservasi", { p_token: token });
+  pesan("Reservasi tersimpan di akun Anda.", "ok");
+}
+
+async function klaimDariTautan(token) {
+  if (!POLA_TOKEN.test(token)) { pesan("Kode QR tidak valid.", "galat"); return pergi("saya"); }
+  if (!sesi()) { sessionStorage.setItem(KUNCI_KLAIM, token); return pergi("masuk"); }
+  memuat("Menyimpan reservasi…");
+  try { await klaim(token); } catch (e) { pesan(terjemah(e.message), "galat"); }
+  history.replaceState(null, "", "#saya");
+  return halSaya();
+}
+
+// ---------- UC-17 reservasi saya ----------
+async function halSaya() {
+  if (!sesi()) return pergi("masuk");
+  memuat();
+  const daftar = await rpc("reservasi_saya");
+  const formKlaim = formulir("Tambah reservasi", [
+    el("p", { kelas: "catatan", teks: "Tempel kode atau tautan dari QR reservasi Anda. Atau pindai QR dengan kamera HP, lalu tekan “Simpan ke akun saya”." }),
+    el("label", { for: "kode", teks: "Kode / tautan QR" }),
+    el("input", { id: "kode", name: "kode", autocomplete: "off", spellcheck: "false" }),
+  ], "Simpan ke akun saya", async (d) => {
+    const t = ambilToken(d.get("kode"));
+    if (!t) throw new Error("Format kode tidak dikenali.");
+    await klaim(t);
+    await halSaya();
+  });
+
+  isi(
+    el("h2", { teks: "Reservasi Saya" }),
+    daftar.length === 0
+      ? el("div", { kelas: "kartu" }, el("p", { teks: "Belum ada reservasi. Simpan reservasi pertama Anda dengan kode QR dari pengelola atau agen." }))
+      : daftar.map(kartuReservasi),
+    formKlaim,
+  );
+}
+
+function kartuReservasi(r) {
+  const [label, warna] = STATUS[r.status] || [r.status, "#5f6b73"];
+  const selesai = r.status === "check_out";
+  return el("article", { kelas: "kartu" },
+    el("div", { style: "display:flex;justify-content:space-between;gap:8px;align-items:start" },
+      el("h3", { teks: r.nama_homestay }),
+      el("span", { kelas: "chip", style: "background:" + warna, teks: label })),
+    el("p", { kelas: "meta", teks: [r.desa, r.kecamatan, r.provinsi].filter(Boolean).join(", ") }),
+    el("p", { kelas: "meta", teks: rentang(r.tgl_checkin, r.tgl_checkout) + " · " + r.jumlah_malam + " malam · " + r.jumlah_tamu_dipesan + " tamu" }),
+    el("p", { kelas: "meta", teks: "Kode " + r.kode }),
+    r.rating && el("p", {}, el("span", { kelas: "bintang", teks: bintang(r.rating) }), " Ulasan Anda",
+      r.komentar && el("span", { kelas: "catatan", teks: " — “" + r.komentar + "”" })),
+    selesai && el("div", { kelas: "baris-tombol" },
+      r.bisa_diulas && el("a", { kelas: "tombol" + (r.rating ? " kedua" : ""), href: "#ulas/" + r.reservasi_id,
+                                 teks: r.rating ? "Ubah ulasan" : "★ Beri ulasan" }),
+      el("a", { kelas: "tombol kedua", href: "#kartu/" + r.reservasi_id, teks: "Kartu kenangan" })),
+  );
+}
+
+// ---------- UC-19 ulasan terverifikasi ----------
+async function halUlas(id) {
+  if (!sesi()) return pergi("masuk");
+  memuat();
+  const r = (await rpc("reservasi_saya")).find((x) => x.reservasi_id === id);
+  if (!r) { pesan("Reservasi tidak ditemukan di akun Anda.", "galat"); return pergi("saya"); }
+  if (!r.bisa_diulas) { pesan("Ulasan hanya bisa diberikan sampai 30 hari setelah check-out.", "galat"); return pergi("saya"); }
+
+  let rombongan = r.jumlah_rombongan || r.jumlah_tamu_dipesan;
+  const keluaran = el("output", { id: "rombongan", teks: String(rombongan), "aria-live": "polite" });
+  const ubah = (d) => { rombongan = Math.min(50, Math.max(1, rombongan + d)); keluaran.textContent = String(rombongan); };
+
+  const labelBintang = [];
+  const pilihan = el("div", { kelas: "pilih-bintang", role: "radiogroup", "aria-label": "Rating" },
+    [1, 2, 3, 4, 5].map((n) => {
+      const l = el("label", {},
+        el("input", { type: "radio", name: "rating", value: n, checked: r.rating === n,
+                      "aria-label": n + " bintang", onchange: () => nyalakan(n) }),
+        el("span", { teks: "★" }));
+      labelBintang.push(l);
+      return l;
+    }));
+  const nyalakan = (n) => labelBintang.forEach((l, i) => l.classList.toggle("nyala", i < n));
+  if (r.rating) nyalakan(r.rating);
+
+  isi(
+    el("p", {}, el("a", { href: "#saya", teks: "‹ Reservasi Saya" })),
+    formulir("Ulasan untuk " + r.nama_homestay, [
+      el("p", { kelas: "catatan", teks: rentang(r.tgl_checkin, r.tgl_checkout) + " · ulasan Anda ditandai “Tamu terverifikasi”." }),
+      el("label", { teks: "Bagaimana pengalaman Anda?" }), pilihan,
+      el("label", { for: "rombongan", teks: "Berapa orang dalam rombongan Anda yang menginap?" }),
+      el("div", { kelas: "penghitung" },
+        el("button", { type: "button", kelas: "kedua", "aria-label": "Kurangi", onclick: () => ubah(-1), teks: "−" }),
+        keluaran,
+        el("button", { type: "button", kelas: "kedua", "aria-label": "Tambah", onclick: () => ubah(1), teks: "+" })),
+      el("p", { kelas: "catatan", teks: "Jawaban ini membantu koperasi menjaga data kunjungan tetap akurat. Tidak ditampilkan ke publik." }),
+      el("label", { for: "komentar", teks: "Cerita singkat (opsional)" }),
+      el("textarea", { id: "komentar", name: "komentar", maxlength: 500, teks: r.komentar || "" }),
+    ], "Kirim ulasan", async (d) => {
+      const rating = Number(d.get("rating"));
+      if (!rating) throw new Error("Pilih jumlah bintang dulu.");
+      await rpc("kirim_ulasan", { p_reservasi: id, p_rating: rating, p_jumlah_rombongan: rombongan,
+                                  p_komentar: String(d.get("komentar") || "") });
+      pesan("Terima kasih! Ulasan Anda tersimpan.", "ok");
+      pergi("kartu/" + id);
+    }),
+  );
+}
+
+// ---------- UC-20 kartu kenangan ----------
+async function halKartu(id) {
+  if (!sesi()) return pergi("masuk");
+  memuat("Menyiapkan kartu…");
+  const rows = await rpc("kartu_kenangan", { p_reservasi: id });
+  const k = rows[0];
+  const kanvas = gambarKartu(k);
+  const namaBerkas = "kenangan-" + k.desa.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".png";
+
+  const bagikan = async () => {
+    const blob = await new Promise((ok) => kanvas.toBlob(ok, "image/png"));
+    const berkas = new File([blob], namaBerkas, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [berkas] })) {
+      try {
+        await navigator.share({ files: [berkas], title: "Kenangan Desa " + k.desa,
+          text: "Menginap di homestay warga Desa " + k.desa + " lewat DesaWisata Digital." });
+      } catch (_) { /* dibatalkan pengguna */ }
+    } else {
+      unduh(blob);
+    }
+  };
+  const unduh = (blob) => {
+    const url = URL.createObjectURL(blob);
+    const a = el("a", { href: url, download: namaBerkas });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+
+  isi(
+    el("p", {}, el("a", { href: "#saya", teks: "‹ Reservasi Saya" })),
+    el("h2", { teks: "Kartu Kenangan" }),
+    kanvas,
+    el("div", { kelas: "baris-tombol" },
+      el("button", { type: "button", kelas: "wa", onclick: bagikan, teks: "Bagikan" }),
+      el("button", { type: "button", kelas: "kedua", teks: "Unduh gambar",
+                     onclick: () => kanvas.toBlob(unduh, "image/png") })),
+    el("p", { kelas: "catatan", teks: "Angka di kartu diambil dari data resmi koperasi." }),
+  );
+}
+
+function gambarKartu(k) {
+  const L = 1080, T = 1350;
+  const c = el("canvas", { width: L, height: T, role: "img",
+    "aria-label": "Kartu kenangan menginap di Desa " + k.desa + ", " + k.jumlah_malam + " malam" });
+  const g = c.getContext("2d");
+  const huruf = (ukuran, tebal = 400) => `${tebal} ${ukuran}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+
+  // latar: langit senja → biru gelap
+  const lg = g.createLinearGradient(0, 0, 0, T);
+  lg.addColorStop(0, "#0C2B4E"); lg.addColorStop(.55, "#1A3D64"); lg.addColorStop(1, "#1D546C");
+  g.fillStyle = lg; g.fillRect(0, 0, L, T);
+  // matahari
+  g.fillStyle = "rgba(255, 196, 92, .9)";
+  g.beginPath(); g.arc(800, 300, 90, 0, Math.PI * 2); g.fill();
+  // gunung & terasering (lapisan gelombang)
+  const lapisan = [
+    ["rgba(255,255,255,.08)", 430, [[0, 560], [260, 330], [480, 520], [700, 280], [1080, 600]]],
+    ["rgba(143,208,232,.18)", 560, [[0, 640], [300, 470], [620, 610], [880, 460], [1080, 560]]],
+  ];
+  for (const [warna, , titik] of lapisan) {
+    g.fillStyle = warna; g.beginPath(); g.moveTo(0, T);
+    for (const [x, y] of titik) g.lineTo(x, y);
+    g.lineTo(L, T); g.closePath(); g.fill();
+  }
+  for (let i = 0; i < 6; i++) {          // sawah bertingkat
+    g.strokeStyle = `rgba(143, 208, 232, ${0.25 - i * 0.03})`; g.lineWidth = 3;
+    g.beginPath();
+    for (let x = 0; x <= L; x += 20) g.lineTo(x, 700 + i * 26 + Math.sin(x / 140 + i) * 12);
+    g.stroke();
+  }
+
+  g.fillStyle = "#fff"; g.textAlign = "left";
+  g.font = huruf(30, 700); g.fillStyle = "rgba(255,255,255,.75)";
+  g.fillText("KENANGAN DESA WISATA", 80, 120);
+  g.fillStyle = "#fff"; g.font = huruf(86, 800);
+  tulisBaris(g, "Desa " + k.desa, 80, 220, L - 160, 92);
+  g.font = huruf(38, 500); g.fillStyle = "rgba(255,255,255,.85)";
+  g.fillText(k.kecamatan + ", " + k.provinsi, 80, 410);
+
+  // panel bawah
+  g.fillStyle = "rgba(255,255,255,.96)";
+  bulat(g, 60, 820, L - 120, 440, 36); g.fill();
+  g.fillStyle = "#0C2B4E"; g.font = huruf(44, 800);
+  tulisBaris(g, k.nama_homestay, 110, 900, L - 220, 50);
+  g.font = huruf(32, 500); g.fillStyle = "#5f6b73";
+  g.fillText(k.jumlah_malam + " malam · " + rentang(k.tgl_checkin, k.tgl_checkout), 110, 965);
+
+  g.fillStyle = "#1D546C"; g.font = huruf(56, 800);
+  g.fillText(rupiah.format(k.total), 110, 1060);
+  g.font = huruf(30, 500); g.fillStyle = "#33424a";
+  g.fillText("dibelanjakan untuk menginap di rumah warga desa", 110, 1105);
+
+  g.font = huruf(32, 700); g.fillStyle = "#0C2B4E";
+  g.fillText("Tamu ke-" + k.tamu_ke + " dari " + k.tamu_desa_tahun_ini + " di desa ini tahun " +
+             tanggal(k.tgl_checkout).getFullYear(), 110, 1170);
+  if (k.rating) { g.fillStyle = "#e0a800"; g.font = huruf(40, 400); g.fillText(bintang(k.rating), 110, 1225); }
+
+  g.textAlign = "right"; g.fillStyle = "#5f6b73"; g.font = huruf(28, 600);
+  g.fillText(k.nama_wisatawan, L - 110, 1225);
+  g.fillStyle = "rgba(255,255,255,.8)"; g.font = huruf(26, 600);
+  g.fillText("DesaWisata Digital · Koperasi Desa Wisata", L - 60, T - 40);
+  return c;
+}
+function bulat(g, x, y, l, t, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + l, y, x + l, y + t, r); g.arcTo(x + l, y + t, x, y + t, r);
+  g.arcTo(x, y + t, x, y, r); g.arcTo(x, y, x + l, y, r); g.closePath();
+}
+// bungkus teks maks. 2 baris; sisa dipotong dengan "…"
+function tulisBaris(g, teks, x, y, lebar, tinggi) {
+  const baris = [""];
+  for (const w of teks.split(" ")) {
+    const uji = baris[baris.length - 1] ? baris[baris.length - 1] + " " + w : w;
+    if (g.measureText(uji).width <= lebar || !baris[baris.length - 1]) baris[baris.length - 1] = uji;
+    else baris.push(w);
+  }
+  if (baris.length > 2) {
+    let b = baris[1] + " " + baris.slice(2).join(" ");
+    while (b && g.measureText(b + "…").width > lebar) b = b.slice(0, -1);
+    baris.splice(1, baris.length - 1, b.trimEnd() + "…");
+  }
+  baris.forEach((b, i) => g.fillText(b, x, y + i * tinggi));
+}
+
+// ---------- jelajah desa (publik) + UC-18 direktori agen ----------
+async function halJelajah() {
+  memuat();
+  const kec = await rpc("daftar_kecamatan", {}, false);
+  isi(
+    el("h2", { teks: "Jelajah Desa Wisata" }),
+    el("p", { kelas: "catatan", teks: "Homestay milik warga yang tergabung di koperasi. Rating hanya dari tamu yang benar-benar menginap." }),
+    el("div", { kelas: "daftar-kec" }, kec.map((k) =>
+      el("a", { kelas: "kartu", href: "#jelajah/" + encodeURIComponent(k.kecamatan) },
+        el("div", {}, el("h3", { teks: k.kecamatan }),
+          el("p", { kelas: "meta", teks: k.provinsi + " · " + k.jumlah_homestay + " homestay" }))))),
+  );
+}
+
+async function halKecamatan(kecamatan) {
+  memuat();
+  const login = !!(await tokenAktif());
+  const [homestay, agen] = await Promise.all([
+    rpc("homestay_publik", { p_kecamatan: kecamatan }, false),
+    login ? rpc("direktori_agen", { p_kecamatan: kecamatan }).catch((e) => e) : Promise.resolve(null),
+  ]);
+  const ulasan = await Promise.all(homestay.map((h) =>
+    h.jumlah_ulasan ? rpc("ulasan_publik", { p_homestay: h.homestay_id, p_batas: 3 }, false) : Promise.resolve([])));
+
+  const bagianAgen = !login
+    ? el("div", { kelas: "kartu" },
+        el("p", { teks: "Masuk untuk melihat dan menghubungi agen wisata yang melayani " + kecamatan + "." }),
+        el("a", { kelas: "tombol", href: "#masuk", teks: "Masuk / Daftar" }))
+    : agen instanceof Error
+      ? el("div", { kelas: "pesan galat", teks: terjemah(agen.message) })
+      : agen.length === 0
+        ? el("div", { kelas: "kartu" }, el("p", { teks: "Belum ada agen terdaftar untuk " + kecamatan + "." }))
+        : agen.map((a) => kartuAgen(a, kecamatan));
+
+  isi(
+    el("p", {}, el("a", { href: "#jelajah", teks: "‹ Semua desa" })),
+    el("h2", { teks: kecamatan }),
+    el("h3", { teks: "Homestay" }),
+    homestay.map((h, i) => el("article", { kelas: "kartu" },
+      el("h3", { teks: h.nama }),
+      el("p", { kelas: "meta", teks: h.desa + " · maks. " + h.kapasitas_maks + " tamu" }),
+      h.jumlah_ulasan
+        ? el("p", {}, el("span", { kelas: "bintang", teks: bintang(h.rata_rating) }),
+            " " + String(h.rata_rating).replace(".", ",") + " dari " + h.jumlah_ulasan + " tamu terverifikasi")
+        : el("p", { kelas: "catatan", teks: "Belum ada ulasan." }),
+      ulasan[i].map((u) => el("div", { kelas: "ulasan" },
+        el("span", { kelas: "bintang", teks: bintang(u.rating) }), " ",
+        el("strong", { teks: u.nama_samaran }),
+        el("span", { kelas: "catatan", teks: " · menginap " + fmtBulan.format(tanggal(u.bulan_menginap)) + " · ✔ tamu terverifikasi" }),
+        u.komentar && el("p", { teks: u.komentar }))))),
+    el("h3", { style: "margin-top:24px", teks: "Agen wisata" }),
+    el("p", { kelas: "catatan", teks: "Pilih agen untuk membantu memesan homestay & paket di " + kecamatan + "." }),
+    bagianAgen,
+  );
+}
+
+function nomorWa(hp) {
+  let d = String(hp || "").replace(/\D/g, "");
+  if (d.startsWith("0")) d = "62" + d.slice(1);
+  return /^62\d{8,13}$/.test(d) ? d : null;
+}
+
+function kartuAgen(a, kecamatan) {
+  const wa = nomorWa(a.no_hp);
+  const teks = `Halo ${a.nama}, saya melihat Anda di portal DesaWisata Digital. ` +
+               `Saya ingin menginap di homestay ${kecamatan}. Bisa dibantu?`;
+  return el("article", { kelas: "kartu" },
+    el("h3", { teks: a.nama }),
+    el("p", { kelas: "meta", teks: a.tamu_dilayani + " reservasi selesai" +
+      (a.rata_rating ? " · rating homestay " + String(a.rata_rating).replace(".", ",") + "★" : "") }),
+    wa
+      ? el("a", { kelas: "tombol wa", href: "https://wa.me/" + wa + "?text=" + encodeURIComponent(teks),
+                  target: "_blank", rel: "noopener noreferrer", teks: "Hubungi lewat WhatsApp" })
+      : el("p", { kelas: "catatan", teks: "Nomor agen belum valid." }),
+  );
+}
+
+// ---------- mulai ----------
+// Kembali dari tautan konfirmasi email: #access_token=…&refresh_token=…
+(function tangkapSesiDariUrl() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("access_token") && h.get("refresh_token")) {
+    simpanSesi({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"),
+                 expires_in: Number(h.get("expires_in")) || 3600 });
+    pesan("Email terkonfirmasi. Selamat datang!", "ok");
+    history.replaceState(null, "", location.pathname + "#saya");
+  } else if (h.get("error_description")) {
+    pesan(h.get("error_description"), "galat");
+    history.replaceState(null, "", location.pathname + "#masuk");
+  }
+})();
+window.addEventListener("hashchange", () => {
+  if (Date.now() - pesanSejak > 1500) $("pesan").replaceChildren();
+  pesanSejak = 0;
+  render();
+});
+render();
+</script>
+</body>
+</html>

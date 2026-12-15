@@ -33,6 +33,9 @@
   header { background: var(--gelap); color: #fff; padding: 16px 20px; }
   header h1 { margin: 0; font-size: 20px; }
   header p { margin: 2px 0 0; opacity: .8; font-size: 14px; }
+  header a { color: #8fd0e8; font-weight: 600; }
+  .tombol { display: block; text-align: center; margin-top: 12px; font-weight: 700; color: #fff; background: var(--primary);
+            border-radius: 14px; padding: 16px; text-decoration: none; }
   main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
   .kartu { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px;
            box-shadow: 0 1px 3px rgba(0,0,0,.08); }
@@ -62,7 +65,8 @@
 <body>
 <header>
   <h1>DesaWisata Digital</h1>
-  <p>Verifikasi reservasi homestay koperasi desa wisata</p>
+  <p>Verifikasi reservasi homestay koperasi desa wisata ·
+     <a href="wisatawan.html">Portal wisatawan</a></p>
 </header>
 
 <main>
@@ -82,6 +86,13 @@
         <dt>Check-out</dt><dd id="r-checkout"></dd>
         <dt>Lama menginap</dt><dd id="r-malam"></dd>
       </dl>
+    </div>
+    <!-- CR-01 UC-17: simpan reservasi ke akun wisatawan (token lewat #hash, tidak terkirim ke server web) -->
+    <div id="klaim" class="kartu" hidden>
+      <strong>Ini reservasi Anda?</strong>
+      <p style="margin:6px 0 0">Simpan ke akun wisatawan untuk memberi ulasan setelah menginap dan
+         mendapatkan kartu kenangan desa.</p>
+      <a id="klaim-tautan" class="tombol" href="wisatawan.html">Simpan ke akun saya</a>
     </div>
   </section>
 
@@ -138,6 +149,8 @@ function tanggal(s) {
 }
 const fmtTanggal = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
+let tokenSekarang = null;
+
 function render(r) {
   const dikenal = r && r.nama_homestay;
   const sah = !!(r && r.terverifikasi);
@@ -158,6 +171,9 @@ function render(r) {
     $("r-checkout").textContent = co ? fmtTanggal.format(co) : "-";
     $("r-malam").textContent = ci && co ? Math.round((co - ci) / 86400000) + " malam" : "-";
   }
+  const bolehKlaim = dikenal && r.status !== "dibatalkan" && tokenSekarang;
+  $("klaim").hidden = !bolehKlaim;
+  if (bolehKlaim) $("klaim-tautan").href = "wisatawan.html#klaim/" + encodeURIComponent(tokenSekarang);
   tampil("hasil");
 }
 
@@ -171,6 +187,7 @@ async function periksa(token) {
     return;
   }
   tampil("memuat");
+  tokenSekarang = token;
   const batas = new AbortController();
   const waktu = setTimeout(() => batas.abort(), 15000);
   try {

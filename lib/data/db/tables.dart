@@ -26,6 +26,8 @@ class ProfilesTbl extends Table with IdUuid, Stempel {
   TextColumn get peran => text()();
   TextColumn get kecamatan => text().nullable()();
   BoolColumn get aktif => boolean().withDefault(const Constant(false))();
+  // CR-01 UC-18 | WBS 3.3.9 — agen setuju tampil di direktori portal wisatawan
+  BoolColumn get tampilDirektori => boolean().withDefault(const Constant(false))();
 }
 
 // UC-13 / UC-15

@@ -97,3 +97,37 @@ insert into public.inspeksi (id, homestay_id, petugas_id, tanggal, hasil, jumlah
   ('00000000-0000-0000-0000-0000000b0003', '00000000-0000-0000-0000-00000000b005', '00000000-0000-0000-0000-00000000a003', current_date - 44, 'sesuai',       5, null),
   ('00000000-0000-0000-0000-0000000b0004', '00000000-0000-0000-0000-00000000b006', '00000000-0000-0000-0000-00000000a003', current_date - 20, 'tidak_sesuai', 14,'Kasur tambahan di ruang tamu'),
   ('00000000-0000-0000-0000-0000000b0005', '00000000-0000-0000-0000-00000000b002', '00000000-0000-0000-0000-00000000a003', current_date - 3,  'sesuai',       0, 'Tidak ada tamu saat inspeksi');
+
+-- =====================================================================
+-- CR-01 Portal wisatawan (UC-17..UC-20 | WBS 3.3.9)
+-- =====================================================================
+-- Agen yang setuju tampil di direktori wisatawan (UC-18)
+update public.profiles set kecamatan = 'Ubud',     tampil_direktori = true
+ where id = '00000000-0000-0000-0000-00000000a004';
+update public.profiles set kecamatan = 'Sembalun', tampil_direktori = true
+ where id = '00000000-0000-0000-0000-00000000a005';
+
+-- Akun wisatawan demo (UC-17). wisatawan1 = akun untuk demo langsung:
+-- reservasi Sembalun sudah selesai & belum diulas (bisa diulas + kartu
+-- kenangan). QR demo 'demo-qr-ubud-…0001' sengaja belum diklaim siapa pun
+-- agar alur klaim bisa diperagakan.
+select public.admin_buat_pengguna('wisatawan1@demo.id', 'Demo123!', 'Maria Ulfa',   'wisatawan', '081200000101', null, '00000000-0000-0000-0000-00000000a101');
+select public.admin_buat_pengguna('wisatawan2@demo.id', 'Demo123!', 'John Miller',  'wisatawan', null,           null, '00000000-0000-0000-0000-00000000a102');
+select public.admin_buat_pengguna('wisatawan3@demo.id', 'Demo123!', 'Budi Santoso', 'wisatawan', null,           null, '00000000-0000-0000-0000-00000000a103');
+select public.admin_buat_pengguna('wisatawan4@demo.id', 'Demo123!', 'Siti Rahma',   'wisatawan', null,           null, '00000000-0000-0000-0000-00000000a104');
+
+insert into public.klaim_reservasi (reservasi_id, wisatawan_id) values
+  ('00000000-0000-0000-0000-0000000f0007', '00000000-0000-0000-0000-00000000a101'),
+  ('00000000-0000-0000-0000-0000000f0003', '00000000-0000-0000-0000-00000000a102'),
+  ('00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a103'),
+  ('00000000-0000-0000-0000-0000000f0005', '00000000-0000-0000-0000-00000000a104');
+
+-- Ulasan terverifikasi (UC-19). John Miller melaporkan rombongan 5 orang,
+-- sedangkan pengelola mencatat 3 datang → selisih terlihat petugas mutu.
+insert into public.ulasan (reservasi_id, homestay_id, wisatawan_id, rating, komentar, jumlah_rombongan) values
+  ('00000000-0000-0000-0000-0000000f0003', '00000000-0000-0000-0000-00000000b005', '00000000-0000-0000-0000-00000000a102',
+   4, 'Great view of Rinjani, warm family. Cold at night, bring a jacket!', 5),
+  ('00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000b001', '00000000-0000-0000-0000-00000000a103',
+   5, 'Bangun pagi langsung lihat sawah. Sarapan buatan keluarga Pak Made juara.', 4),
+  ('00000000-0000-0000-0000-0000000f0005', '00000000-0000-0000-0000-00000000b003', '00000000-0000-0000-0000-00000000a104',
+   5, 'Dekat Kaliurang, tuan rumah ramah dan mengantar ke jip lava tour.', 5);

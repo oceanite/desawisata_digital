@@ -40,7 +40,7 @@ const hsUbud = Homestay(
   pengelolaId: pengelola1, desa: 'Kelusa', kecamatan: 'Ubud', provinsi: 'Bali',
   jumlahKamar: 3, kapasitasMaks: 6, tarifDasar: 450000);
 
-Profil profil(String id, String peran) => Profil(id: id, nama: peran, peran: peran, aktif: true);
+Profil profil(String id, String peran) => Profil(id: id, nama: peran, peran: peran, aktif: true, tampilDirektori: false);
 
 Pemakaian pakai(String id, String ci, String co, int tamu, {String status = 'dipesan', String hs = 'H'}) => (
       id: id, homestayId: hs, checkin: DateTime.parse(ci), checkout: DateTime.parse(co), tamu: tamu, status: status);

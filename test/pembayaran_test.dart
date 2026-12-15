@@ -30,7 +30,7 @@ const pendamping1 = '00000000-0000-0000-0000-00000000a021';
 const keuangan = '00000000-0000-0000-0000-00000000a002';
 const hsPakem = '00000000-0000-0000-0000-00000000b003';
 
-Profil profil(String id, String peran) => Profil(id: id, nama: peran, peran: peran, aktif: true);
+Profil profil(String id, String peran) => Profil(id: id, nama: peran, peran: peran, aktif: true, tampilDirektori: false);
 final pengelola = profil(pengelola2, 'pengelola');
 final keu = profil(keuangan, 'keuangan');
 

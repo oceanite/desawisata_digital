@@ -51,7 +51,12 @@ class PenggunaRepo {
   }
 
   Future<void> ubahProfil(Profil lama,
-      {required String nama, String? noHp, required String peran, String? kecamatan, required bool aktif}) async {
+      {required String nama,
+      String? noHp,
+      required String peran,
+      String? kecamatan,
+      required bool aktif,
+      bool? tampilDirektori}) async {
     if (nama.trim().isEmpty) throw GalatValidasi('Nama wajib diisi.');
     final baru = lama.copyWith(
       nama: nama.trim(),
@@ -59,10 +64,12 @@ class PenggunaRepo {
       peran: peran,
       kecamatan: Value((kecamatan?.trim().isEmpty ?? true) ? null : kecamatan!.trim()),
       aktif: aktif,
+      // CR-01 UC-18: persetujuan hanya bermakna untuk agen
+      tampilDirektori: peran == 'agen' && (tampilDirektori ?? lama.tampilDirektori),
     );
     await ref
         .read(penulisProvider)
-        .ubah(_db.profilesTbl, baru, ['nama', 'no_hp', 'peran', 'kecamatan', 'aktif']);
+        .ubah(_db.profilesTbl, baru, ['nama', 'no_hp', 'peran', 'kecamatan', 'aktif', 'tampil_direktori']);
   }
 
   Future<void> tugaskan(String pendampingId, String pengelolaId) async {

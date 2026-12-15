@@ -36,8 +36,8 @@ Future<void> _isiData(AppDatabase db, {required bool denganPengajuan}) async {
   final sekarang = DateTime.now();
   await db.batch((b) {
     b.insertAll(db.profilesTbl, const [
-      Profil(id: keuangan, nama: 'Bagian Keuangan', peran: 'keuangan', aktif: true),
-      Profil(id: pengelola1, nama: 'Made Pengelola', peran: 'pengelola', aktif: true),
+      Profil(id: keuangan, nama: 'Bagian Keuangan', peran: 'keuangan', aktif: true, tampilDirektori: false),
+      Profil(id: pengelola1, nama: 'Made Pengelola', peran: 'pengelola', aktif: true, tampilDirektori: false),
     ]);
     b.insert(db.homestaysTbl, const Homestay(
         id: hsUbud, kode: 'HS-BLI-0001', nama: 'Pondok Sawah Ubud', pengelolaId: pengelola1,

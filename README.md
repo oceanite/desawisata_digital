@@ -74,11 +74,16 @@ docs/         spesifikasi
 ### 3.1 Buat proyek
 1. Buat proyek baru di dashboard Supabase. Pilih region terdekat, misalnya
    *Southeast Asia (Singapore)*, dan simpan password database.
-2. **Authentication → Sign In / Providers → Email:** biarkan aktif.
-   Disarankan mematikan **Allow new users to sign up**, karena akun dibuat
-   admin dari aplikasi (UC-15). Kalau dibiarkan aktif pun aman: pendaftar
-   mandiri otomatis menjadi `pengelola` **nonaktif** dan tidak bisa melihat
-   data (dibuktikan uji K1–K2).
+2. **Authentication → Sign In / Providers → Email:** biarkan aktif, dan
+   biarkan **Allow new users to sign up** aktif untuk Portal Wisatawan
+   (CR-01). Pendaftar mandiri **selalu** menjadi `wisatawan`; peran lain
+   hanya bisa dibuat admin dari aplikasi (UC-15). Wisatawan tidak punya akses
+   ke tabel operasional mana pun (dibuktikan uji K1–K2, N1–N5).
+   - **Confirm email** boleh aktif (disarankan). Setelah mengklik tautan di
+     email, wisatawan kembali ke portal dan otomatis masuk.
+   - **Authentication → URL Configuration:** isi **Site URL** dengan alamat
+     portal, misalnya `https://<akun>.github.io/desawisata_digital/wisatawan.html`,
+     dan tambahkan alamat yang sama ke **Redirect URLs**.
 3. **Project Settings → API:** catat **Project URL** dan **anon / publishable
    key**. Keduanya memang publik. Jangan pernah memasukkan `service_role`
    key ke aplikasi atau halaman web.
@@ -88,8 +93,11 @@ Pilih salah satu cara.
 
 **Cara A: SQL Editor (tanpa instal apa pun).** Buka *SQL Editor*, lalu tempel
 dan jalankan isi berkas `supabase/migrations/*.sql` **satu per satu sesuai
-urutan nama berkas** (…0001 → …0004, lalu 20261215000001). Setiap berkas
-harus selesai tanpa error sebelum lanjut ke berkas berikutnya.
+urutan nama berkas** (…0001 → …0004, 20261215000001, lalu 20261216000001
+dan 20261216000002 untuk portal wisatawan). Setiap berkas harus selesai tanpa
+error sebelum lanjut ke berkas berikutnya. Kedua berkas 20261216… **harus**
+dijalankan terpisah, karena nilai enum `wisatawan` baru bisa dipakai setelah
+berkas pertama selesai.
 
 **Cara B: Supabase CLI.**
 ```bash
@@ -120,6 +128,15 @@ dua kali karena email akun sudah terdaftar.
 | agen1@demo.id, agen2@demo.id | Agen wisata |
 | pengelola1@demo.id (Ubud), pengelola2@demo.id (Pakem), pengelola3@demo.id (Sembalun) | Pengelola homestay |
 | pendamping1@demo.id (mendampingi pengelola2 & pengelola3) | Pendamping |
+| wisatawan1@demo.id (Maria Ulfa) | Wisatawan (portal web): reservasi Sembalun selesai dan belum diulas, siap untuk demo ulasan & kartu kenangan |
+| wisatawan2..4@demo.id | Wisatawan dengan ulasan contoh |
+
+QR `demo-qr-ubud-0000000000000000001` sengaja **belum** diklaim siapa pun,
+untuk peragaan alur pindai QR → "Simpan ke akun saya".
+
+> **Proyek yang sudah berisi seed lama:** jangan jalankan ulang `seed.sql`.
+> Setelah migrasi 20261216…, jalankan **`supabase/seed_cr01.sql`**, yang hanya
+> berisi data demo portal wisatawan dan aman dijalankan ulang.
 
 > Untuk proyek sungguhan (bukan demo), **jangan** jalankan seed. Buat akun
 > admin pertama lewat SQL Editor:
@@ -131,7 +148,7 @@ dua kali karena email akun sudah terdaftar.
 psql "<connection string>" -v ON_ERROR_STOP=1 -f supabase/tests/uji_rls.sql
 ```
 Semua uji berjalan dalam satu transaksi lalu di-`ROLLBACK`, jadi data tidak
-berubah. Hasil akhir yang diharapkan: `lulus 70 | gagal 0 | total 70`.
+berubah. Hasil akhir yang diharapkan: `lulus 106 | gagal 0 | total 106`.
 Uji ini memakai UUID akun dan homestay dari seed, jadi jalankan setelah
 langkah 3.3.
 
@@ -229,13 +246,29 @@ Halaman memakai Content-Security-Policy yang hanya mengizinkan koneksi ke
 `https://*.supabase.co`. Kalau memakai domain Supabase kustom, sesuaikan
 `connect-src` di `<head>`.
 
+### 6.1 Portal Wisatawan (CR-01)
+`web-verify/wisatawan.html` ikut ter-deploy bersama `index.html` (satu folder).
+Isi blok `KONFIGURASI` di file itu dengan nilai yang **sama** seperti
+`index.html`. Portal berisi:
+- **Daftar / Masuk** (Supabase Auth email + password, lewat REST tanpa library);
+- **Reservasi Saya**: klaim reservasi dengan kode/tautan QR (UC-17), atau dari
+  halaman verifikasi QR lewat tombol **Simpan ke akun saya**;
+- **Ulasan terverifikasi** + jumlah rombongan (UC-19), maksimal 30 hari setelah
+  check-out;
+- **Kartu kenangan** yang bisa diunduh atau dibagikan (UC-20);
+- **Jelajah Desa**: homestay per kecamatan dengan rating publik, plus
+  **direktori agen** yang bisa dihubungi lewat WhatsApp (UC-18, wajib login).
+
+Agen hanya tampil di direktori bila admin mengaktifkan **Tampil di direktori
+wisatawan** di menu Pengguna, dengan persetujuan agen tersebut.
+
 ## 7. Pengujian
 
 | Perintah | Isi | Hasil terakhir |
 |---|---|---|
 | `flutter analyze` | analisis statis | bersih |
-| `flutter test` | 68 tes: domain, repositori + mesin sinkron terhadap server tiruan (`test/fake_postgrest.dart`), alur layar dari beranda | 68/68 lulus |
-| `supabase/tests/uji_rls.sql` | 70 uji RLS, trigger, RPC, audit, rumus dashboard | 70/70 lulus (PostgreSQL 16 lokal) |
+| `flutter test` | 69 tes: domain, repositori + mesin sinkron terhadap server tiruan (`test/fake_postgrest.dart`), alur layar dari beranda | 69/69 lulus |
+| `supabase/tests/uji_rls.sql` | 106 uji RLS, trigger, RPC, audit, rumus dashboard, portal wisatawan (bagian N) | 106/106 lulus (PostgreSQL 16 lokal) |
 
 Menjalankan uji SQL **tanpa** Supabase (PostgreSQL 16 biasa, misalnya di WSL):
 ```bash
@@ -270,7 +303,11 @@ penjaga rute menolak peran yang tidak berhak.
 | UC-09 | Pantau status bayar | pengelola, pendamping, keuangan, admin | `/status-bayar` | `pembayaran/status_bayar_screen.dart` | 3.3.6 | `alur_bayar_test` UC-09; SQL A3, D1, G7 |
 | UC-16 | Dashboard per kecamatan & bulan | admin | `/dashboard` | `dashboard/dashboard_screen.dart` | 3.3.7 | `alur_laporan_test` UC-16; `laporan_test`; SQL I2–I3, J5, M1–M7 |
 | NFR | Audit log, ekspor CSV per tabel | admin | `/audit` | `audit/audit_screen.dart`, `audit/hasil_ekspor.dart` | 3.3.8 | `alur_laporan_test` NFR; `laporan_test`; SQL B4, H1–H7 |
-| NFR | Uji RLS | — | — | `supabase/tests/uji_rls.sql` | 3.3.8 | 70 uji SQL |
+| NFR | Uji RLS | — | — | `supabase/tests/uji_rls.sql` | 3.3.8 | 106 uji SQL |
+| UC-17 | Akun wisatawan & klaim reservasi lewat QR (CR-01) | wisatawan | web `wisatawan.html#masuk`, `#daftar`, `#saya`, `#klaim/<token>`; tombol di `index.html` | `web-verify/wisatawan.html`, `web-verify/index.html`; `auth/auth_service.dart` (akun wisatawan ditolak di aplikasi) | 3.3.9 | SQL K1–K2, N1–N10, N13, N25, N31, N36 |
+| UC-18 | Direktori agen per kecamatan (CR-01) | wisatawan (lihat); admin (persetujuan agen) | web `#jelajah/<kecamatan>`; app `/pengguna/:id` | `web-verify/wisatawan.html`; `pengguna/pengguna_form_screen.dart` | 3.3.9 | `repo_test` CR-01; SQL N21–N24 |
+| UC-19 | Ulasan terverifikasi + konfirmasi rombongan (CR-01) | wisatawan (tulis); publik (baca, nama disamarkan); pengelola, pendamping, petugas mutu, admin (baca + rombongan) | web `#ulas/<id>`, `#jelajah/<kecamatan>` | `web-verify/wisatawan.html` | 3.3.9 | SQL N11, N14–N17, N20, N26–N30, N33, N35 |
+| UC-20 | Kartu kenangan (CR-01) | wisatawan | web `#kartu/<id>` | `web-verify/wisatawan.html` | 3.3.9 | SQL N12, N18–N19 |
 | — | Login, beranda per peran | semua | `/login`, `/memuat`, `/` | `auth/login_screen.dart`, `auth/memuat_screen.dart`, `home/beranda_screen.dart` | 3.3.1 | semua tes alur dimulai dari beranda |
 
 Menu beranda per peran (`menuPeran`), tugas inti di urutan pertama:
@@ -323,3 +360,10 @@ Menu beranda per peran (`menuPeran`), tugas inti di urutan pertama:
   data di HP, termasuk data yang belum terkirim.
 - Inspeksi belum bisa diubah atau dihapus dari aplikasi, supaya jejaknya utuh.
 - Belum ada tombol "Bagikan" untuk berkas CSV. Penambahannya butuh paket `share_plus`.
+- **Portal wisatawan (CR-01)** sudah dicoba di Chrome terhadap fungsi SQL asli
+  di PostgreSQL lokal, lewat server uji yang **meniru** Supabase Auth. Belum
+  dicoba: Supabase Auth sungguhan (termasuk email konfirmasi dan batas laju
+  pendaftaran), serta berbagi kartu lewat Web Share API di HP.
+- Ulasan dan selisih rombongan belum ditampilkan di aplikasi Android. Untuk saat
+  ini petugas mutu dan admin hanya bisa melihatnya lewat SQL/Table Editor di
+  Supabase (RLS sudah mengizinkan); tabel `ulasan` belum ikut sinkron ke HP.

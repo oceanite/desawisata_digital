@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/fitur.dart';
 import '../../data/db/database.dart';
 import '../../data/foto_lokal.dart';
 import '../../data/sync/sync_controller.dart';
@@ -62,6 +63,11 @@ class AuthService {
     if (row == null || row['aktif'] != true) {
       await keluar();
       throw GalatMasuk('Akun belum diaktifkan admin koperasi.');
+    }
+    // CR-01: akun wisatawan dipakai di portal web, bukan aplikasi staf
+    if (row['peran'] == Peran.wisatawan) {
+      await keluar();
+      throw GalatMasuk('Ini akun wisatawan. Silakan gunakan Portal Wisatawan di web.');
     }
     await _db.setPemilikData(uid);
     await _db.into(_db.profilesTbl).insertOnConflictUpdate(_db.profilesTbl.map(row));

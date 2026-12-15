@@ -29,7 +29,7 @@ class SinkronOffline extends SyncController {
 }
 
 Future<void> _isiData(AppDatabase db) async {
-  await db.into(db.profilesTbl).insert(const Profil(id: mutu, nama: 'Petugas Mutu', peran: 'petugas_mutu', aktif: true));
+  await db.into(db.profilesTbl).insert(const Profil(id: mutu, nama: 'Petugas Mutu', peran: 'petugas_mutu', aktif: true, tampilDirektori: false));
   await db.into(db.homestaysTbl).insert(const Homestay(
         id: hsUbud, kode: 'HS-BLI-0001', nama: 'Pondok Sawah Ubud', pengelolaId: 'p1',
         desa: 'Kelusa', kecamatan: 'Ubud', provinsi: 'Bali', jumlahKamar: 3, kapasitasMaks: 6, tarifDasar: 450000));

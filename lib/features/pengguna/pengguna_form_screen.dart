@@ -32,6 +32,7 @@ class _PenggunaFormScreenState extends ConsumerState<PenggunaFormScreen> {
   final _kecamatan = TextEditingController();
   String _peran = Peran.pengelola;
   bool _aktif = true;
+  bool _tampilDirektori = false;
   bool _terisi = false;
   bool _menyimpan = false;
   String? _galat;
@@ -64,7 +65,12 @@ class _PenggunaFormScreenState extends ConsumerState<PenggunaFormScreen> {
         if (mounted) context.pushReplacement('/pengguna/${p.id}');
       } else {
         await repo.ubahProfil(lama,
-            nama: _nama.text, noHp: _hp.text, peran: _peran, kecamatan: _kecamatan.text, aktif: _aktif);
+            nama: _nama.text,
+            noHp: _hp.text,
+            peran: _peran,
+            kecamatan: _kecamatan.text,
+            aktif: _aktif,
+            tampilDirektori: _tampilDirektori);
         tampilkanPesan('Perubahan disimpan');
         if (mounted) context.pop();
       }
@@ -91,6 +97,7 @@ class _PenggunaFormScreenState extends ConsumerState<PenggunaFormScreen> {
       _kecamatan.text = lama.kecamatan ?? '';
       _peran = lama.peran;
       _aktif = lama.aktif;
+      _tampilDirektori = lama.tampilDirektori;
       _terisi = true;
     }
     final diriSendiri = lama?.id == saya?.id;
@@ -146,6 +153,15 @@ class _PenggunaFormScreenState extends ConsumerState<PenggunaFormScreen> {
             onChanged: diriSendiri ? null : (v) => setState(() => _aktif = v),
             title: const Text('Akun aktif', style: TextStyle(fontSize: 17)),
             subtitle: const Text('Akun nonaktif tidak bisa melihat data apa pun.'),
+          ),
+        // CR-01 UC-18 | WBS 3.3.9
+        if (lama != null && _peran == 'agen')
+          SwitchListTile(
+            value: _tampilDirektori,
+            onChanged: (v) => setState(() => _tampilDirektori = v),
+            title: const Text('Tampil di direktori wisatawan', style: TextStyle(fontSize: 17)),
+            subtitle: const Text('Nama & no. HP agen terlihat oleh wisatawan yang login di portal. '
+                'Aktifkan hanya dengan persetujuan agen.'),
           ),
         if (_galat != null) ...[
           const SizedBox(height: 12),

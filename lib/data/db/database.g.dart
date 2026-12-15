@@ -91,6 +91,21 @@ class $ProfilesTblTable extends ProfilesTbl
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _tampilDirektoriMeta = const VerificationMeta(
+    'tampilDirektori',
+  );
+  @override
+  late final GeneratedColumn<bool> tampilDirektori = GeneratedColumn<bool>(
+    'tampil_direktori',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("tampil_direktori" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -101,6 +116,7 @@ class $ProfilesTblTable extends ProfilesTbl
     peran,
     kecamatan,
     aktif,
+    tampilDirektori,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -165,6 +181,15 @@ class $ProfilesTblTable extends ProfilesTbl
         aktif.isAcceptableOrUnknown(data['aktif']!, _aktifMeta),
       );
     }
+    if (data.containsKey('tampil_direktori')) {
+      context.handle(
+        _tampilDirektoriMeta,
+        tampilDirektori.isAcceptableOrUnknown(
+          data['tampil_direktori']!,
+          _tampilDirektoriMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -206,6 +231,10 @@ class $ProfilesTblTable extends ProfilesTbl
         DriftSqlType.bool,
         data['${effectivePrefix}aktif'],
       )!,
+      tampilDirektori: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}tampil_direktori'],
+      )!,
     );
   }
 
@@ -224,6 +253,7 @@ class Profil extends DataClass implements Insertable<Profil> {
   final String peran;
   final String? kecamatan;
   final bool aktif;
+  final bool tampilDirektori;
   const Profil({
     required this.id,
     this.createdAt,
@@ -233,6 +263,7 @@ class Profil extends DataClass implements Insertable<Profil> {
     required this.peran,
     this.kecamatan,
     required this.aktif,
+    required this.tampilDirektori,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -253,6 +284,7 @@ class Profil extends DataClass implements Insertable<Profil> {
       map['kecamatan'] = Variable<String>(kecamatan);
     }
     map['aktif'] = Variable<bool>(aktif);
+    map['tampil_direktori'] = Variable<bool>(tampilDirektori);
     return map;
   }
 
@@ -272,6 +304,7 @@ class Profil extends DataClass implements Insertable<Profil> {
           ? const Value.absent()
           : Value(kecamatan),
       aktif: Value(aktif),
+      tampilDirektori: Value(tampilDirektori),
     );
   }
 
@@ -289,6 +322,7 @@ class Profil extends DataClass implements Insertable<Profil> {
       peran: serializer.fromJson<String>(json['peran']),
       kecamatan: serializer.fromJson<String?>(json['kecamatan']),
       aktif: serializer.fromJson<bool>(json['aktif']),
+      tampilDirektori: serializer.fromJson<bool>(json['tampilDirektori']),
     );
   }
   @override
@@ -303,6 +337,7 @@ class Profil extends DataClass implements Insertable<Profil> {
       'peran': serializer.toJson<String>(peran),
       'kecamatan': serializer.toJson<String?>(kecamatan),
       'aktif': serializer.toJson<bool>(aktif),
+      'tampilDirektori': serializer.toJson<bool>(tampilDirektori),
     };
   }
 
@@ -315,6 +350,7 @@ class Profil extends DataClass implements Insertable<Profil> {
     String? peran,
     Value<String?> kecamatan = const Value.absent(),
     bool? aktif,
+    bool? tampilDirektori,
   }) => Profil(
     id: id ?? this.id,
     createdAt: createdAt.present ? createdAt.value : this.createdAt,
@@ -324,6 +360,7 @@ class Profil extends DataClass implements Insertable<Profil> {
     peran: peran ?? this.peran,
     kecamatan: kecamatan.present ? kecamatan.value : this.kecamatan,
     aktif: aktif ?? this.aktif,
+    tampilDirektori: tampilDirektori ?? this.tampilDirektori,
   );
   Profil copyWithCompanion(ProfilesTblCompanion data) {
     return Profil(
@@ -335,6 +372,9 @@ class Profil extends DataClass implements Insertable<Profil> {
       peran: data.peran.present ? data.peran.value : this.peran,
       kecamatan: data.kecamatan.present ? data.kecamatan.value : this.kecamatan,
       aktif: data.aktif.present ? data.aktif.value : this.aktif,
+      tampilDirektori: data.tampilDirektori.present
+          ? data.tampilDirektori.value
+          : this.tampilDirektori,
     );
   }
 
@@ -348,7 +388,8 @@ class Profil extends DataClass implements Insertable<Profil> {
           ..write('noHp: $noHp, ')
           ..write('peran: $peran, ')
           ..write('kecamatan: $kecamatan, ')
-          ..write('aktif: $aktif')
+          ..write('aktif: $aktif, ')
+          ..write('tampilDirektori: $tampilDirektori')
           ..write(')'))
         .toString();
   }
@@ -363,6 +404,7 @@ class Profil extends DataClass implements Insertable<Profil> {
     peran,
     kecamatan,
     aktif,
+    tampilDirektori,
   );
   @override
   bool operator ==(Object other) =>
@@ -375,7 +417,8 @@ class Profil extends DataClass implements Insertable<Profil> {
           other.noHp == this.noHp &&
           other.peran == this.peran &&
           other.kecamatan == this.kecamatan &&
-          other.aktif == this.aktif);
+          other.aktif == this.aktif &&
+          other.tampilDirektori == this.tampilDirektori);
 }
 
 class ProfilesTblCompanion extends UpdateCompanion<Profil> {
@@ -387,6 +430,7 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
   final Value<String> peran;
   final Value<String?> kecamatan;
   final Value<bool> aktif;
+  final Value<bool> tampilDirektori;
   final Value<int> rowid;
   const ProfilesTblCompanion({
     this.id = const Value.absent(),
@@ -397,6 +441,7 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
     this.peran = const Value.absent(),
     this.kecamatan = const Value.absent(),
     this.aktif = const Value.absent(),
+    this.tampilDirektori = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProfilesTblCompanion.insert({
@@ -408,6 +453,7 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
     required String peran,
     this.kecamatan = const Value.absent(),
     this.aktif = const Value.absent(),
+    this.tampilDirektori = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        nama = Value(nama),
@@ -421,6 +467,7 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
     Expression<String>? peran,
     Expression<String>? kecamatan,
     Expression<bool>? aktif,
+    Expression<bool>? tampilDirektori,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -432,6 +479,7 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
       if (peran != null) 'peran': peran,
       if (kecamatan != null) 'kecamatan': kecamatan,
       if (aktif != null) 'aktif': aktif,
+      if (tampilDirektori != null) 'tampil_direktori': tampilDirektori,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -445,6 +493,7 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
     Value<String>? peran,
     Value<String?>? kecamatan,
     Value<bool>? aktif,
+    Value<bool>? tampilDirektori,
     Value<int>? rowid,
   }) {
     return ProfilesTblCompanion(
@@ -456,6 +505,7 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
       peran: peran ?? this.peran,
       kecamatan: kecamatan ?? this.kecamatan,
       aktif: aktif ?? this.aktif,
+      tampilDirektori: tampilDirektori ?? this.tampilDirektori,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -487,6 +537,9 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
     if (aktif.present) {
       map['aktif'] = Variable<bool>(aktif.value);
     }
+    if (tampilDirektori.present) {
+      map['tampil_direktori'] = Variable<bool>(tampilDirektori.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -504,6 +557,7 @@ class ProfilesTblCompanion extends UpdateCompanion<Profil> {
           ..write('peran: $peran, ')
           ..write('kecamatan: $kecamatan, ')
           ..write('aktif: $aktif, ')
+          ..write('tampilDirektori: $tampilDirektori, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5135,7 +5189,7 @@ class OutboxItem extends DataClass implements Insertable<OutboxItem> {
   final int id;
   final String tabel;
 
-  /// 'insert' | 'update' | 'upload'
+  /// 'insert' | 'update' | 'delete' | 'upload'
   final String operasi;
   final String recordId;
 
@@ -6113,6 +6167,7 @@ typedef $$ProfilesTblTableCreateCompanionBuilder =
       required String peran,
       Value<String?> kecamatan,
       Value<bool> aktif,
+      Value<bool> tampilDirektori,
       Value<int> rowid,
     });
 typedef $$ProfilesTblTableUpdateCompanionBuilder =
@@ -6125,6 +6180,7 @@ typedef $$ProfilesTblTableUpdateCompanionBuilder =
       Value<String> peran,
       Value<String?> kecamatan,
       Value<bool> aktif,
+      Value<bool> tampilDirektori,
       Value<int> rowid,
     });
 
@@ -6174,6 +6230,11 @@ class $$ProfilesTblTableFilterComposer
 
   ColumnFilters<bool> get aktif => $composableBuilder(
     column: $table.aktif,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get tampilDirektori => $composableBuilder(
+    column: $table.tampilDirektori,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6226,6 +6287,11 @@ class $$ProfilesTblTableOrderingComposer
     column: $table.aktif,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get tampilDirektori => $composableBuilder(
+    column: $table.tampilDirektori,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProfilesTblTableAnnotationComposer
@@ -6260,6 +6326,11 @@ class $$ProfilesTblTableAnnotationComposer
 
   GeneratedColumn<bool> get aktif =>
       $composableBuilder(column: $table.aktif, builder: (column) => column);
+
+  GeneratedColumn<bool> get tampilDirektori => $composableBuilder(
+    column: $table.tampilDirektori,
+    builder: (column) => column,
+  );
 }
 
 class $$ProfilesTblTableTableManager
@@ -6298,6 +6369,7 @@ class $$ProfilesTblTableTableManager
                 Value<String> peran = const Value.absent(),
                 Value<String?> kecamatan = const Value.absent(),
                 Value<bool> aktif = const Value.absent(),
+                Value<bool> tampilDirektori = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProfilesTblCompanion(
                 id: id,
@@ -6308,6 +6380,7 @@ class $$ProfilesTblTableTableManager
                 peran: peran,
                 kecamatan: kecamatan,
                 aktif: aktif,
+                tampilDirektori: tampilDirektori,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6320,6 +6393,7 @@ class $$ProfilesTblTableTableManager
                 required String peran,
                 Value<String?> kecamatan = const Value.absent(),
                 Value<bool> aktif = const Value.absent(),
+                Value<bool> tampilDirektori = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProfilesTblCompanion.insert(
                 id: id,
@@ -6330,6 +6404,7 @@ class $$ProfilesTblTableTableManager
                 peran: peran,
                 kecamatan: kecamatan,
                 aktif: aktif,
+                tampilDirektori: tampilDirektori,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

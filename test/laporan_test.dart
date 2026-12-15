@@ -26,7 +26,7 @@ Future<String> isiCsv(File f) async {
   return utf8.decode(b);
 }
 
-Profil profil(String peran) => Profil(id: adminId, nama: peran, peran: peran, aktif: true);
+Profil profil(String peran) => Profil(id: adminId, nama: peran, peran: peran, aktif: true, tampilDirektori: false);
 
 void main() {
   group('domain', () {

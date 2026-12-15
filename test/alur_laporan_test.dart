@@ -67,8 +67,8 @@ Future<(AppDatabase, FakePostgrest, Directory)> _mulai(WidgetTester tester) asyn
   addTearDown(() => tmp.deleteSync(recursive: true));
   await tester.runAsync(() => db.batch((b) {
         b.insertAll(db.profilesTbl, const [
-          Profil(id: admin, nama: 'Admin Koperasi', peran: 'admin', aktif: true),
-          Profil(id: pengelola1, nama: 'Made Pengelola', peran: 'pengelola', aktif: true),
+          Profil(id: admin, nama: 'Admin Koperasi', peran: 'admin', aktif: true, tampilDirektori: false),
+          Profil(id: pengelola1, nama: 'Made Pengelola', peran: 'pengelola', aktif: true, tampilDirektori: false),
         ]);
         b.insert(db.homestaysTbl, const Homestay(
             id: hsUbud, kode: 'HS-BLI-0001', nama: 'Pondok Sawah Ubud', pengelolaId: pengelola1,
