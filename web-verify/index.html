@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<!--
+  DesaWisata Digital — Halaman verifikasi QR publik
+  UC-12 | WBS 3.3.3
+  Wisatawan TIDAK login. Halaman ini hanya memanggil RPC verifikasi_qr
+  (SECURITY DEFINER) dengan anon key; RLS menolak akses tabel lainnya.
+  BR-08: RPC tidak mengembalikan nama / no. HP pemesan, agen, maupun nilai uang.
+
+  CARA PAKAI: isi KONFIGURASI di bawah (URL proyek & anon key Supabase,
+  keduanya memang publik), lalu deploy file ini apa adanya ke GitHub Pages /
+  Netlify. Build aplikasi dengan --dart-define=VERIFY_URL=<alamat halaman ini>
+  agar QR reservasi langsung membuka halaman ini: <alamat>?t=<token>.
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://*.supabase.co; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Verifikasi Reservasi · DesaWisata Digital</title>
+<style>
+  :root {
+    --primary: #1D546C; --secondary: #1A3D64; --gelap: #0C2B4E; --latar: #F4F4F4;
+    --hijau: #2E7D32; --merah: #C62828; --abu: #5f6b73;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--latar); color: #1b1b1b;
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header { background: var(--gelap); color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 2px 0 0; opacity: .8; font-size: 14px; }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+  .kartu { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px;
+           box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .lencana { border-radius: 16px; padding: 28px 16px; text-align: center; color: #fff; margin-bottom: 16px; }
+  .lencana.sah { background: var(--hijau); }
+  .lencana.tidak { background: var(--merah); }
+  .lencana.asing { background: var(--abu); }
+  .lencana .ikon { font-size: 64px; line-height: 1; }
+  .lencana h2 { margin: 10px 0 4px; font-size: 26px; letter-spacing: .5px; }
+  .lencana p { margin: 0; font-size: 18px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; }
+  dt { color: var(--abu); }
+  dd { margin: 0; font-weight: 600; text-align: right; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { width: 100%; font: inherit; padding: 14px; border: 1px solid #c4c9cc; border-radius: 12px; }
+  button {
+    width: 100%; margin-top: 12px; font: inherit; font-weight: 700; color: #fff; background: var(--primary);
+    border: 0; border-radius: 14px; padding: 16px; cursor: pointer;
+  }
+  button:focus-visible, input:focus-visible { outline: 3px solid #8fb9cc; outline-offset: 2px; }
+  .catatan { color: var(--abu); font-size: 14px; text-align: center; }
+  .galat { border-left: 5px solid var(--merah); }
+  .memuat { text-align: center; color: var(--abu); padding: 40px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DesaWisata Digital</h1>
+  <p>Verifikasi reservasi homestay koperasi desa wisata</p>
+</header>
+
+<main>
+  <div id="memuat" class="memuat" hidden>Memeriksa reservasi…</div>
+
+  <section id="hasil" hidden aria-live="polite">
+    <div id="lencana" class="lencana">
+      <div id="lencana-ikon" class="ikon" aria-hidden="true"></div>
+      <h2 id="lencana-judul"></h2>
+      <p id="lencana-status"></p>
+    </div>
+    <div id="rincian" class="kartu">
+      <dl>
+        <dt>Homestay</dt><dd id="r-homestay"></dd>
+        <dt>Lokasi</dt><dd id="r-lokasi"></dd>
+        <dt>Check-in</dt><dd id="r-checkin"></dd>
+        <dt>Check-out</dt><dd id="r-checkout"></dd>
+        <dt>Lama menginap</dt><dd id="r-malam"></dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="galat" class="kartu galat" hidden role="alert">
+    <strong id="galat-judul"></strong>
+    <p id="galat-isi" style="margin:6px 0 0"></p>
+  </section>
+
+  <section class="kartu">
+    <form id="form">
+      <label for="token">Kode verifikasi</label>
+      <input id="token" name="t" autocomplete="off" spellcheck="false"
+             placeholder="Pindai QR, atau tempel kode di sini">
+      <button type="submit">Periksa reservasi</button>
+    </form>
+  </section>
+
+  <p class="catatan">
+    Halaman ini hanya menampilkan homestay, tanggal, dan status reservasi.
+    Nama dan nomor HP pemesan tidak pernah ditampilkan.
+  </p>
+</main>
+
+<script>
+"use strict";
+// ======================= KONFIGURASI (wajib diisi) =======================
+const KONFIGURASI = {
+  SUPABASE_URL: "https://GANTI-PROYEK-ANDA.supabase.co",
+  SUPABASE_ANON_KEY: "GANTI-DENGAN-ANON-KEY",
+};
+// =========================================================================
+
+const STATUS = {
+  dipesan: "Dipesan", check_in: "Sedang menginap", check_out: "Selesai menginap",
+  dibatalkan: "Dibatalkan", perlu_tinjau: "Sedang ditinjau koperasi",
+};
+const POLA_TOKEN = /^[0-9A-Za-z_-]{16,128}$/;
+const $ = (id) => document.getElementById(id);
+
+function tampil(bagian) {
+  for (const id of ["memuat", "hasil", "galat"]) $(id).hidden = id !== bagian;
+}
+
+function galat(judul, isi) {
+  $("galat-judul").textContent = judul;
+  $("galat-isi").textContent = isi;
+  tampil("galat");
+}
+
+// 'YYYY-MM-DD' → Date lokal (tanpa geser zona waktu)
+function tanggal(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+const fmtTanggal = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+function render(r) {
+  const dikenal = r && r.nama_homestay;
+  const sah = !!(r && r.terverifikasi);
+  const lencana = $("lencana");
+  lencana.className = "lencana " + (sah ? "sah" : dikenal ? "tidak" : "asing");
+  $("lencana-ikon").textContent = sah ? "✔" : "✖";
+  $("lencana-judul").textContent = sah ? "RESERVASI TERVERIFIKASI" : dikenal ? "RESERVASI TIDAK BERLAKU" : "KODE TIDAK DIKENAL";
+  $("lencana-status").textContent = dikenal
+    ? "Status: " + (STATUS[r.status] || r.status)
+    : "Kode ini tidak terdaftar di koperasi desa wisata.";
+
+  $("rincian").hidden = !dikenal;
+  if (dikenal) {
+    const ci = tanggal(r.tgl_checkin), co = tanggal(r.tgl_checkout);
+    $("r-homestay").textContent = r.nama_homestay;
+    $("r-lokasi").textContent = [r.desa, r.kecamatan].filter(Boolean).join(", ");
+    $("r-checkin").textContent = ci ? fmtTanggal.format(ci) : "-";
+    $("r-checkout").textContent = co ? fmtTanggal.format(co) : "-";
+    $("r-malam").textContent = ci && co ? Math.round((co - ci) / 86400000) + " malam" : "-";
+  }
+  tampil("hasil");
+}
+
+async function periksa(token) {
+  if (!POLA_TOKEN.test(token)) {
+    galat("Kode tidak valid", "Periksa kembali kode verifikasi pada QR reservasi Anda.");
+    return;
+  }
+  if (KONFIGURASI.SUPABASE_URL.includes("GANTI") || KONFIGURASI.SUPABASE_ANON_KEY.includes("GANTI")) {
+    galat("Halaman belum dikonfigurasi", "Pengelola situs perlu mengisi URL dan anon key Supabase.");
+    return;
+  }
+  tampil("memuat");
+  const batas = new AbortController();
+  const waktu = setTimeout(() => batas.abort(), 15000);
+  try {
+    const res = await fetch(KONFIGURASI.SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/rpc/verifikasi_qr", {
+      method: "POST",
+      headers: {
+        apikey: KONFIGURASI.SUPABASE_ANON_KEY,
+        Authorization: "Bearer " + KONFIGURASI.SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ token }),
+      signal: batas.signal,
+      referrerPolicy: "no-referrer",
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    render(Array.isArray(data) ? data[0] : data);
+  } catch (e) {
+    galat("Tidak dapat memeriksa saat ini",
+          e.name === "AbortError"
+            ? "Koneksi terlalu lambat. Coba lagi saat sinyal lebih baik."
+            : "Periksa koneksi internet Anda lalu coba lagi.");
+  } finally {
+    clearTimeout(waktu);
+  }
+}
+
+$("form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  let t = $("token").value.trim();
+  try { t = new URL(t).searchParams.get("t") || t; } catch (_) { /* bukan URL */ }
+  const url = new URL(location.href);
+  url.searchParams.set("t", t);
+  history.replaceState(null, "", url);
+  periksa(t);
+});
+
+const awal = new URLSearchParams(location.search).get("t");
+if (awal) {
+  $("token").value = awal;
+  periksa(awal);
+}
+</script>
+</body>
+</html>
