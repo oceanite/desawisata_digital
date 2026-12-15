@@ -12,7 +12,8 @@ konflik). `docs/rancangan-sistem.md` tidak ada.
   BELUM diverifikasi, keputusan desain/catatan.
 - Jangan commit kecuali diminta; tanpa baris Co-Authored-By / "Generated with
   Claude Code". Repo git sendiri di folder ini (branch `main`), remote `origin` =
-  github.com/oceanite/desawisata_digital (privat).
+  github.com/oceanite/desawisata_digital (publik). web-verify di-deploy ke
+  https://oceanite.github.io/desawisata_digital/ oleh `.github/workflows/pages.yml`.
 
 ## Progres (per 15 Des 2026)
 | Tahap | Isi | Status |
@@ -60,7 +61,8 @@ Belum pernah: dijalankan di HP/emulator, tersambung ke Supabase asli. APK debug
 - `test/fake_postgrest.dart` meniru PostgREST + Storage + trigger BR-04/05/07,
   RPC tambahan (`server.rpc[...]`), filter `eq`/`order`/`range` generik.
 - `lib/features/<fitur>/` layar; `lib/widgets/` komponen bersama.
-- `web-verify/index.html` halaman publik (isi KONFIGURASI sebelum deploy).
+- `web-verify/index.html` halaman publik; KONFIGURASI sudah berisi URL + publishable
+  key proyek Supabase (memang publik).
 
 ## Konvensi
 - Setiap file fitur diberi komentar `// UC-xx | WBS 3.3.x`.

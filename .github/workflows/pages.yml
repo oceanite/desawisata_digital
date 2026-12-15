@@ -1,0 +1,33 @@
+# UC-12 | WBS 3.3.3 — deploy web-verify/ (halaman verifikasi QR publik) ke
+# GitHub Pages setiap ada perubahan di folder itu.
+name: Deploy web-verify ke GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["web-verify/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web-verify
+      - id: deployment
+        uses: actions/deploy-pages@v4
