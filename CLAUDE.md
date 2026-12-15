@@ -11,7 +11,7 @@ konflik). `docs/rancangan-sistem.md` tidak ada.
 - Laporan tahap: apa yang dibangun, apa yang terbukti oleh tes, apa yang
   BELUM diverifikasi, keputusan desain/catatan.
 - Jangan commit kecuali diminta; tanpa baris Co-Authored-By / "Generated with
-  Claude Code". (Folder ini belum jadi repo git tersendiri.)
+  Claude Code". Repo git sendiri di folder ini (branch `main`, belum ada remote).
 
 ## Progres (per 15 Des 2026)
 | Tahap | Isi | Status |
